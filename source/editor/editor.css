@@ -7,3 +7,14 @@ dialog{border:1px solid var(--line);border-radius:16px;background:#fff;color:var
 .source-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.source-actions .upload{margin:0}.source-actions button{font-size:11px;padding:5px 0}.source-drop small,#sourceName,.asset-results small{overflow-wrap:anywhere;display:block}.source-drop #advanced{border-top:1px solid var(--line);margin-top:9px;padding-top:7px}.asset-results{display:grid;gap:6px;padding:10px 0 7px;font-size:13px;color:var(--muted)}.asset-results strong{color:var(--ink)}#emptyStage{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:8px;color:#536058;background:#eef2ee;padding:20px}#emptyStage strong{font-size:18px;color:#26372b}#emptyStage span{font-size:13px}.source-drop #converterHelp{line-height:1.4;margin:6px 0}.source-drop #convertStatus{margin-top:4px}.source-actions .quiet{white-space:normal;text-align:left}
 
 .field textarea{width:100%;min-height:84px;resize:vertical;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:14px;padding:10px 11px;line-height:1.45;outline-offset:2px}.field textarea:focus{border-color:var(--accent);outline:1px solid var(--accent)}.field .hint{display:block;font-weight:400;font-size:12px;line-height:1.45;margin:4px 0 0}.delivery-language-field{margin-bottom:20px}
+
+.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs button{font-size:12px;padding:10px 2px}
+.environment-group{border:1px solid var(--line);border-radius:10px;padding:13px;margin:12px 0;background:#fff}
+.environment-group h3{margin:0 0 12px;color:var(--ink);font-size:14px}
+.environment-color{display:flex;align-items:center;gap:8px;margin:8px 0 16px}
+.environment-color input{width:50px;height:34px;padding:2px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.environment-color output{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.environment-group .param{margin:13px 0}
+.environment-group .param label{font-size:13px}
+.environment-group .field select{margin-bottom:10px}

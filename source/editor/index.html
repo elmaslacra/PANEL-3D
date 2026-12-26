@@ -29,13 +29,19 @@
   <h2>Configuración</h2><label class="field">Nombre del proyecto<input id="title" maxlength="80"></label>
   <label class="field">Descripción del proyecto<textarea id="description" rows="3" maxlength="360" placeholder="Describe brevemente el espacio…"></textarea><small class="hint">Aparece bajo el nombre en la pantalla de bienvenida.</small></label>
   <label class="field delivery-language-field">Idioma de entrega<select id="language"><option value="es">Español</option><option value="en">English · Inglés</option><option value="fr">Français · Francés</option><option value="pt">Português · Portugués</option><option value="ca">Català · Catalán</option></select><small class="hint">Traduce la interfaz del recorrido. Escribe la descripción en ese idioma.</small></label>
-  <div class="tabs" role="tablist" aria-label="Configuración"><button class="tab active" role="tab" aria-selected="true" data-tab="visualPanel">Visual</button><button class="tab" role="tab" aria-selected="false" data-tab="navPanel">Movimiento</button><button class="tab" role="tab" aria-selected="false" data-tab="brandPanel">Marca</button></div>
+  <div class="tabs" role="tablist" aria-label="Configuración"><button class="tab active" role="tab" aria-selected="true" data-tab="visualPanel">Visual</button><button class="tab" role="tab" aria-selected="false" data-tab="navPanel">Movimiento</button><button class="tab" role="tab" aria-selected="false" data-tab="environmentPanel">Entorno</button><button class="tab" role="tab" aria-selected="false" data-tab="brandPanel">Marca</button></div>
   <section id="visualPanel" role="tabpanel">
     <h3>Calidad del modelo</h3>
     <p id="profileHint" class="hint" hidden></p><div id="profiles" hidden><label><input type="radio" name="profile" value="native" checked>GLB visual</label></div>
     <div class="section-head subsection"><h3>Renderizado</h3><button id="resetLook" class="quiet">Restablecer</button></div>
     <label class="field">Iluminación base<select id="lightMode"><option value="original">Iluminación del proyecto</option><option value="neutral">Estudio neutro</option></select></label><div id="renderControls"></div>
     <p class="hint">Los efectos gráficos no modifican el GLB ni las colisiones. Sombras y oclusión pueden reducir el rendimiento.</p>
+  </section>
+  <section id="environmentPanel" role="tabpanel" hidden>
+    <div class="section-head"><h3>Entorno del recorrido</h3><button id="resetEnvironment" class="quiet">Restablecer</button></div>
+    <p class="hint">Ajusta únicamente el estudio que rodea al modelo. Los materiales y las colisiones del cliente no cambian.</p>
+    <div id="environmentControls"></div>
+    <p class="hint">Los reflejos son ambientales. Para verlos, activa HDRI en Visual. Los cambios se muestran al aplicar la previsualización.</p>
   </section>
   <section id="navPanel" role="tabpanel" hidden>
     <h3>Navegación</h3>

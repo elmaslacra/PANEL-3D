@@ -10,6 +10,11 @@ const p=spawn(process.execPath,['server/server.mjs'],{env:{...process.env,PORT:S
 try{
  await new Promise((resolve,reject)=>{p.stdout.once('data',resolve);p.once('error',reject);p.once('exit',()=>reject(Error('server stopped')))});
  assert.equal((await fetch(base+'/api/status')).status,401);
+ const loginHtml=await fetch(base+'/').then(r=>r.text());
+ assert.match(loginHtml,/place-items:center/);assert.match(loginHtml,/Inter,ui-sans-serif/);
+ const denied=await fetch(base+'/login',{method:'POST',body:new URLSearchParams({token:'incorrect'}),redirect:'manual'});
+ assert.equal(denied.status,403);assert.match(await denied.text(),/clave no es correcta/);
+
  const login=await fetch(base+'/login',{method:'POST',body:new URLSearchParams({token}),redirect:'manual'}),cookie=login.headers.get('set-cookie').split(';')[0];assert.equal(login.status,303);
  const headers={Cookie:cookie,'Content-Type':'application/json'};
  const empty=await fetch(base+'/api/publish',{method:'POST',headers,body:JSON.stringify({config:{title:'Sin modelo'},assets:{}})});
@@ -23,7 +28,7 @@ try{
   const upload=await fetch(base+'/api/upload?name='+k+'.glb',{method:'POST',headers:{Cookie:cookie},body:tinyGLB()});
   assert.equal(upload.status,200);customAssets[k]=(await upload.json()).key;
  }
- const custom=await fetch(base+'/api/publish',{method:'POST',headers,body:JSON.stringify({config:{title:'Otro cliente',logoEnabled:true,language:'fr',description:'Découvrez ce projet.',height:1.2,precision:50,experience:{walkMargin:7,pauseOrbit:false,mobileLogoScale:180},placement:{x:80,y:25,size:12},look:{exposure:1.25,ao:.4,shadow:true,hdri:false,antialias:false,resolution:.8,lightMode:'neutral'}},assets:customAssets})});
+ const custom=await fetch(base+'/api/publish',{method:'POST',headers,body:JSON.stringify({config:{title:'Otro cliente',logoEnabled:true,language:'fr',description:'Découvrez ce projet.',height:1.2,precision:50,experience:{walkMargin:7,pauseOrbit:false,mobileLogoScale:180},placement:{x:80,y:25,size:12},look:{exposure:1.25,ao:.4,shadow:true,hdri:false,antialias:false,resolution:.8,lightMode:'neutral',environment:{floor:{material:'solid',color:'#ffffff',metalness:.3,reflection:.8,roughness:.65},walls:{material:'solid',color:'#e4e6ed',height:6,margin:4,reflection:.4,roughness:.7,metalness:.1}}}},assets:customAssets})});
  assert.equal(custom.status,200);
  const customShare=(await custom.json()).url.split('/').pop();
  const customConfig=await fetch(base+'/api/public/'+customShare+'/config').then(r=>r.json());
@@ -31,7 +36,7 @@ try{
  console.log('PASS: custom customer scene does not inherit pilot logo, floor or colored lights');
  const publicView=await fetch(base+(await fetch(base+'/r/'+customShare,{redirect:'manual'})).headers.get('location'));
  assert.equal(publicView.status,200);assert.doesNotMatch(await publicView.text(),/Parquecor/);
- assert.equal(customConfig.player.eyeHeight,1.2);assert.equal(customConfig.collisionSettings.precision,50);assert.equal(customConfig.language,'fr');assert.equal(customConfig.experience.walkMargin,7);assert.equal(customConfig.logoPlacement.x,80);assert.equal(customConfig.look.ao,.4);
+ assert.equal(customConfig.player.eyeHeight,1.2);assert.equal(customConfig.collisionSettings.precision,50);assert.equal(customConfig.language,'fr');assert.equal(customConfig.experience.walkMargin,7);assert.equal(customConfig.logoPlacement.x,80);assert.equal(customConfig.look.ao,.4);assert.equal(customConfig.look.environment.floor.material,'solid');assert.equal(customConfig.look.environment.floor.metalness,.3);assert.equal(customConfig.look.environment.walls.color,'#e4e6ed');assert.equal(customConfig.look.environment.walls.height,6);assert.equal(customConfig.look.environment.walls.margin,4);
  assert.deepEqual(Buffer.from(await fetch(base+customConfig.visual).then(r=>r.arrayBuffer())),tinyGLB());
  console.log('PASS: empty publication rejected; uploaded model delivered unchanged');
  console.log('PASS: private editor, authentication, published link, frozen config, public collision asset, anonymous write denial');

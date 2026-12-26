@@ -149,8 +149,8 @@ renderer.toneMappingExposure = config.exposure ?? 1;
 const initialViewport=readViewerSize(viewer)||{width:Math.max(1,window.innerWidth),height:Math.max(1,window.innerHeight)};
 renderer.setSize(initialViewport.width,initialViewport.height,false);
 
-const STUDIO_TONE = 0xD6D6D6;
-renderer.setClearColor(STUDIO_TONE);
+const studio=look.environment;
+renderer.setClearColor(new THREE.Color(studio.walls.color));
 
 renderer.setPixelRatio(
     Math.max(.5,Math.min(window.devicePixelRatio,pixelRatioCap)*look.resolution)
@@ -631,59 +631,57 @@ window.addEventListener('blur', () => {
 function isMoving(key,arrow){return keys.has(key)||keys.has(arrow)}
 
 // ==========================================
-// 9. SUELO NEUTRO DEL MISMO TONO QUE EL FONDO
+// 9. ENTORNO DEL ESTUDIO (independiente del modelo y las colisiones).
 // ==========================================
-// The studio floor is independent of every customer model and its materials.
-const groundGeometry = new THREE.PlaneGeometry(
-    config.ground.size,
-    config.ground.size,
-    1,
-    1
-);
-
-groundGeometry.rotateX(-Math.PI / 2);
-groundGeometry.translate(0, config.ground.y, 0);
-
-// A neutral emissive base matches the backdrop without inheriting the
-// scene's lighting tint. The rough dielectric layer adds only subtle highlights.
-const groundMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x000000,
-    emissive: STUDIO_TONE,
-    emissiveIntensity: 1,
-    metalness: 0,
-    roughness: 0.74,
-    specularIntensity: 0.22,
-    envMapIntensity: 0.35,
-    toneMapped: false,
-    side: THREE.DoubleSide
-});
-
-const groundMesh = new THREE.Mesh(
-    groundGeometry,
-    groundMaterial
-);
-
-groundMesh.castShadow = false;
-groundMesh.receiveShadow = false;
-
-// Keep the neutral base unaffected by exposure and metallic reflections.
-// Optional real shadows are composited on a separate transparent surface.
-if (look.shadow) {
-    const shadowLayer = new THREE.Mesh(groundGeometry, new THREE.ShadowMaterial({
-        color: 0x000000,
-        opacity: 1,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-        side: THREE.DoubleSide
-    }));
-    shadowLayer.receiveShadow = true;
-    shadowLayer.castShadow = false;
-    shadowLayer.renderOrder = 1;
-    groundMesh.add(shadowLayer);
+const floorBaseSize=config.ground.size;
+function studioMaterial(settings,side=THREE.FrontSide){
+ const color=new THREE.Color(settings.color);
+ return new THREE.MeshPhysicalMaterial({
+  color:color.clone().multiplyScalar(settings.metalness),
+  emissive:color.clone().multiplyScalar(1-settings.metalness),
+  emissiveIntensity:1,metalness:settings.metalness,roughness:settings.roughness,
+  specularIntensity:settings.reflection,envMapIntensity:settings.reflection*1.6,
+  toneMapped:false,side
+ });
+}
+const groundGeometry=new THREE.PlaneGeometry(floorBaseSize,floorBaseSize,1,1);
+groundGeometry.rotateX(-Math.PI/2);groundGeometry.translate(0,config.ground.y,0);
+const groundMaterial=studioMaterial(studio.floor,THREE.DoubleSide);
+const groundMesh=new THREE.Mesh(groundGeometry,groundMaterial);
+groundMesh.castShadow=false;groundMesh.receiveShadow=false;
+function resizeStudioFloor(size){
+ groundMesh.scale.set(size/floorBaseSize,1,size/floorBaseSize);
+}
+resizeStudioFloor(floorBaseSize);
+if(look.shadow){
+ const shadowLayer=new THREE.Mesh(groundGeometry,new THREE.ShadowMaterial({
+  color:0x000000,opacity:1,depthWrite:false,polygonOffset:true,
+  polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.DoubleSide
+ }));
+ shadowLayer.receiveShadow=true;shadowLayer.renderOrder=1;groundMesh.add(shadowLayer);
 }
 scene.add(groundMesh);
+function addStudioWalls(area,bounds){
+ if(studio.walls.material==='backdrop')return;
+ const w=studio.walls,d=w.margin;
+ // The four planes sit outside the permitted walking area. They never enter collision detection.
+ const x0=Math.max(-area.edge,area.x-area.radius)-d,x1=Math.min(area.edge,area.x+area.radius)+d;
+ const z0=Math.max(-area.edge,area.z-area.radius)-d,z1=Math.min(area.edge,area.z+area.radius)+d;
+ const width=x1-x0,depth=z1-z0,height=Math.max(w.height,bounds.max.y-config.ground.y+.5);
+ const cx=(x0+x1)/2,cz=(z0+z1)/2,y=config.ground.y+height/2;
+ const material=studioMaterial(w,THREE.FrontSide);
+ const add=(size,x,z,rotation)=>{
+  const geometry=new THREE.PlaneGeometry(size,height,1,1);
+  const wall=new THREE.Mesh(geometry,material);
+  wall.position.set(x,y,z);wall.rotation.y=rotation;
+  // Front faces face inward. From a drone camera outside, the near plane is invisible.
+  wall.castShadow=false;wall.receiveShadow=false;scene.add(wall);
+ };
+ add(width,cx,z0,0);add(width,cx,z1,Math.PI);
+ add(depth,x0,cz,Math.PI/2);add(depth,x1,cz,-Math.PI/2);
+ // Expand just the visible surface if necessary; navigation bounds remain untouched.
+ resizeStudioFloor(Math.max(config.ground.size,2*Math.max(Math.abs(x0),Math.abs(x1),Math.abs(z0),Math.abs(z1))));
+}
 
 // ==========================================
 // 11. ILUMINACIÓN ORIGINAL
@@ -788,9 +786,10 @@ loader.load(
         if(isCustom){
           const extent=Math.max(Math.abs(visualBounds.min.x),Math.abs(visualBounds.max.x),Math.abs(visualBounds.min.z),Math.abs(visualBounds.max.z));
           const newSize=Math.max(config.ground.size,2*(extent+experience.walkMargin+3));
-          if(newSize>config.ground.size){groundMesh.scale.set(newSize/config.ground.size,1,newSize/config.ground.size);config.ground.size=newSize;physicalSettings.floorSize=newSize;world.floorSize=newSize;}
+          if(newSize>config.ground.size){resizeStudioFloor(newSize);config.ground.size=newSize;physicalSettings.floorSize=newSize;world.floorSize=newSize;}
         }
         navigationArea=walkArea(visualBounds,experience.walkMargin,config.ground.size);
+        addStudioWalls(navigationArea,visualBounds);
         world.fromModel(physical);
         worldReady=true;
         if(shadowLights.length){const center=visualBounds.getCenter(new THREE.Vector3()),radius=Math.max(2,visualBounds.getSize(new THREE.Vector3()).length()/2);

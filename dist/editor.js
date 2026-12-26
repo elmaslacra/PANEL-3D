@@ -1,4 +1,4 @@
-import {LOOK_DEFAULTS,normalizeLook} from './look.mjs';
+import {LOOK_DEFAULTS,normalizeLook,normalizeEnvironment} from './look.mjs';
 import {readModel,inspectModel,recommend} from './analyzer.mjs';
 import {normalizeExperience,EXPERIENCE_DEFAULTS} from './experience.mjs';
 import {normalizeDelivery,LANGUAGES} from './delivery-language.mjs';
@@ -157,11 +157,37 @@ for(const [key,label,min,max,step,suffix] of lookControls){
  input.addEventListener('input',()=>{readInputs();state.published=false;updateLookOutputs();refresh()});
  $('renderControls').append(row)
 }
-function writeLook(raw){const x=normalizeLook(raw);$('lightMode').value=x.lightMode;for(const [k,,min] of lookControls){const input=$('look_'+k);if(min===undefined)input.checked=x[k];else input.value=x[k]}updateLookOutputs()}
-function readLook(){return normalizeLook({...Object.fromEntries(lookControls.map(([k,,min])=>[k,min===undefined?$('look_'+k).checked:+$('look_'+k).value])),lightMode:$('lightMode').value})}
+const environmentRanges=[
+ ['reflection','Reflejos',0,1,.05,'%'],
+ ['metalness','Metalizado',0,1,.05,'%'],
+ ['roughness','Rugosidad',.05,1,.05,'%']
+];
+const envControls={};
+for(const [kind,title,choices] of [['floor','Suelo',[['solid','Liso']]],['walls','Paredes y fondo',[['backdrop','Fondo continuo'],['solid','Paredes lisas']]]]){
+ const section=document.createElement('div');section.className='environment-group';section.append(elem('h3','',title));
+ const field=elem('label','field','Superficie');const select=document.createElement('select');select.id='env_'+kind+'_material';
+ for(const [value,name] of choices){const option=elem('option','',name);option.value=value;select.append(option)}field.append(select);if(choices.length>1)section.append(field);
+ const colorLabel=elem('label','field','Color'),colorRow=elem('span','environment-color'),color=document.createElement('input'),colorOutput=elem('output','','');
+ color.type='color';color.id='env_'+kind+'_color';colorOutput.id=color.id+'Out';colorRow.append(color,colorOutput);colorLabel.append(colorRow);section.append(colorLabel);
+ const controls={material:select,color,colorOutput,ranges:{}};
+ for(const [key,name,min,max,step,suffix] of [...environmentRanges,...(kind==='walls'?[['height','Altura mínima',2,20,.5,' m'],['margin','Separación de paredes',1,15,.5,' m']]:[])]){
+  const row=elem('div','param'),label=elem('label','',name),output=elem('output','',''),input=document.createElement('input');
+  input.id='env_'+kind+'_'+key;label.htmlFor=input.id;output.id=input.id+'Out';input.type='range';input.min=min;input.max=max;input.step=step;label.append(output);row.append(label,input);section.append(row);controls.ranges[key]={input,output,row,suffix};
+  input.addEventListener('input',environmentChanged);
+ }
+ select.addEventListener('change',environmentChanged);
+ color.addEventListener('input',environmentChanged);envControls[kind]=controls;$('environmentControls').append(section);
+}
+function environmentChanged(){updateEnvironmentOutputs();readInputs();state.published=false;refresh()}
+function readEnvironment(){return normalizeEnvironment(Object.fromEntries(Object.entries(envControls).map(([kind,c])=>[kind,{material:c.material.value,color:c.color.value,...Object.fromEntries(Object.entries(c.ranges).map(([key,{input}])=>[key,+input.value]))}])))}
+function writeEnvironment(raw){const normalized=normalizeEnvironment(raw);for(const [kind,c] of Object.entries(envControls)){const value=normalized[kind];c.material.value=value.material;c.color.value=value.color;for(const [key,{input}] of Object.entries(c.ranges))input.value=value[key]}updateEnvironmentOutputs()}
+function updateEnvironmentOutputs(){for(const [kind,c] of Object.entries(envControls)){c.colorOutput.value=c.color.value.toUpperCase();const background=kind==='walls'&&c.material.value==='backdrop';for(const [key,{input,output,row,suffix}] of Object.entries(c.ranges)){row.hidden=background;output.value=suffix==='%'?Math.round(+input.value*100)+'%':(+input.value).toFixed(2)+suffix;}}}
+$('resetEnvironment').onclick=()=>{writeEnvironment();readInputs();state.published=false;refresh()};
+function writeLook(raw){const x=normalizeLook(raw);$('lightMode').value=x.lightMode;for(const [k,,min] of lookControls){const input=$('look_'+k);if(min===undefined)input.checked=x[k];else input.value=x[k]}writeEnvironment(x.environment);updateLookOutputs()}
+function readLook(){return normalizeLook({...Object.fromEntries(lookControls.map(([k,,min])=>[k,min===undefined?$('look_'+k).checked:+$('look_'+k).value])),lightMode:$('lightMode').value,environment:readEnvironment()})}
 function updateLookOutputs(){for(const [k,,min,,,suffix] of lookControls){if(min===undefined)continue;const val=+$('look_'+k).value;const valOut=suffix==='%'?Math.round(val*100)+'%':suffix==='°'?Math.round(val)+'°':val.toFixed(2)+(suffix||'');$('look_'+k+'Out').textContent=valOut}$('look_shadowAmount').disabled=!$('look_shadow').checked;$('look_hdriRotation').disabled=!$('look_hdri').checked}
 $('lightMode').onchange=()=>{readInputs();state.published=false;refresh()};
-$('resetLook').onclick=()=>{writeLook(blankProject(state.id).look);readInputs();state.published=false;refresh()};
+$('resetLook').onclick=()=>{writeLook({...blankProject(state.id).look,environment:state.look.environment});readInputs();state.published=false;refresh()};
 function setTab(name){for(const btn of document.querySelectorAll('.tab')){const active=btn.dataset.tab===name;btn.classList.toggle('active',active);btn.setAttribute('aria-selected',String(active));$(btn.dataset.tab).hidden=!active}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 function elem(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
@@ -213,7 +239,7 @@ $('analysisFile').onchange=e=>{analysisFile=e.target.files[0]||null;$('analysisF
 $('dependencies').onchange=e=>{dependencies=[...e.target.files];$('analysisFileLabel').textContent=[analysisFile?.name,dependencies.length+' dependencias'].filter(Boolean).join(' · ');analyzeProject()};
 $('applyRecommendation').onclick=()=>{
  if(!currentRecommendation)return;
- const r=currentRecommendation;readInputs();if(r.profile)state.profile=r.profile;Object.assign(state,r.nav);state.look=normalizeLook(r.look);state.published=false;render();save();$('analysisDialog').close();setTab('navPanel');apply();notify('Configuración inicial aplicada. Revisa el resultado caminando por el modelo.');
+ const r=currentRecommendation;readInputs();if(r.profile)state.profile=r.profile;Object.assign(state,r.nav);state.look=normalizeLook({...r.look,environment:state.look.environment});state.published=false;render();save();$('analysisDialog').close();setTab('navPanel');apply();notify('Configuración inicial aplicada. Revisa el resultado caminando por el modelo.');
 };
 function renderReferences(){
  referenceURLs.forEach(URL.revokeObjectURL);referenceURLs=[];
