@@ -4,6 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash,randomBytes} from 'node:crypto';
 import net from 'node:net';
+import os from 'node:os';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const windows=process.platform==='win32';
@@ -51,6 +52,8 @@ async function main(){
  }
  const port=await freePort(8080),url='http://127.0.0.1:'+port,token=randomBytes(24).toString('hex');
  console.log('\nPANEL 3D: '+url+'\nClave privada para esta sesion: '+token+'\nMantén esta ventana abierta mientras produces recorridos.\n');
+ const privateConfig=path.join(os.homedir(),'.panel-3d-r2.env');
+ try{process.loadEnvFile(privateConfig);console.log('Configuración privada de Cloudflare cargada.')}catch(e){if(e.code!=='ENOENT')throw Error('No se pudo leer el archivo privado de Cloudflare.');}
  const env={...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_ORIGIN:url,HTTPS:'0',ADMIN_TOKEN:token,PYTHON:python,BLENDER:blender};
  const server=spawn(process.execPath,[path.join(root,'server','server.mjs')],{cwd:root,env,stdio:['inherit','pipe','inherit']});
  let opened=false;server.stdout.on('data',chunk=>{
@@ -66,3 +69,4 @@ async function main(){
  process.on('SIGINT',()=>server.kill());process.on('SIGTERM',()=>server.kill());
 }
 main().catch(e=>{console.error('\n'+e.message);process.exitCode=1;});
+
