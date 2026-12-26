@@ -630,37 +630,9 @@ window.addEventListener('blur', () => {
 function isMoving(key,arrow){return keys.has(key)||keys.has(arrow)}
 
 // ==========================================
-// 9. TEXTURA DEL SUELO
+// 9. SUELO BLANCO NEUTRO PARA TODOS LOS PROYECTOS
 // ==========================================
-
-const texLoader = new THREE.TextureLoader();
-
-const woodMap = config.ground.texture ? texLoader.load(
-    asset(config.ground.texture),
-
-    () => {
-
-        woodMap.wrapS = THREE.RepeatWrapping;
-        woodMap.wrapT = THREE.RepeatWrapping;
-
-        woodMap.colorSpace = THREE.SRGBColorSpace;
-
-        woodMap.anisotropy =
-            renderer.capabilities.getMaxAnisotropy();
-
-        const TILE_SIZE = 2;
-
-        woodMap.repeat.set(
-            config.ground.size / TILE_SIZE,
-            config.ground.size / TILE_SIZE
-        );
-    }
-) : null;
-
-// ==========================================
-// 10. GEOMETRÍA DEL SUELO
-// ==========================================
-
+// The studio floor is independent of every customer model and its materials.
 const groundGeometry = new THREE.PlaneGeometry(
     config.ground.size,
     config.ground.size,
@@ -671,11 +643,9 @@ const groundGeometry = new THREE.PlaneGeometry(
 groundGeometry.rotateX(-Math.PI / 2);
 groundGeometry.translate(0, config.ground.y, 0);
 
-const groundMaterial = new THREE.MeshStandardMaterial({
-    map: woodMap,
-    color: woodMap ? 0xffffff : 0xbfc6bf,
-    metalness: 0.3,
-    roughness: 0.4,
+const groundMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    toneMapped: false,
     side: THREE.DoubleSide
 });
 
@@ -685,8 +655,25 @@ const groundMesh = new THREE.Mesh(
 );
 
 groundMesh.castShadow = false;
-groundMesh.receiveShadow = true;
+groundMesh.receiveShadow = false;
 
+// Keep the white base unaffected by HDRI, exposure and metallic reflections.
+// Optional real shadows are composited on a separate transparent surface.
+if (look.shadow) {
+    const shadowLayer = new THREE.Mesh(groundGeometry, new THREE.ShadowMaterial({
+        color: 0x000000,
+        opacity: 1,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+        side: THREE.DoubleSide
+    }));
+    shadowLayer.receiveShadow = true;
+    shadowLayer.castShadow = false;
+    shadowLayer.renderOrder = 1;
+    groundMesh.add(shadowLayer);
+}
 scene.add(groundMesh);
 
 // ==========================================
