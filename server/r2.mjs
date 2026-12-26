@@ -10,7 +10,7 @@ export function r2Config(env=process.env){
  if(!cloudKeys.some(k=>env[k]))return null;
  if(!cloudKeys.every(k=>env[k]))throw Error('Faltan datos de Cloudflare R2 en el archivo privado.');
  let endpoint;try{endpoint=new URL(env.R2_ENDPOINT)}catch{throw Error('Endpoint R2 inválido.')}
- if(endpoint.protocol!=='https:'||!(/^[a-f0-9]{32}(?:\.(?:eu|fedramp|us))?\.r2\.cloudflarestorage\.com$/i).test(endpoint.hostname)||endpoint.pathname!=='/'||endpoint.search||endpoint.hash||endpoint.username||endpoint.password||endpoint.port)throw Error('Usa el S3 API Endpoint de Cloudflare, sin ruta adicional.');
+ if(endpoint.protocol!=='https:'||!(/^[a-f0-9]{32}(?:\.(?:eu|fedramp|us))?\.r2\.cloudflarestorage\.com$/i).test(endpoint.hostname)||!['/','/'+env.R2_BUCKET,'/'+env.R2_BUCKET+'/'].includes(endpoint.pathname)||endpoint.search||endpoint.hash||endpoint.username||endpoint.password||endpoint.port)throw Error('Usa el S3 API Endpoint de Cloudflare (URL de la cuenta o del bucket configurado).');
  if(!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(env.R2_BUCKET))throw Error('Nombre del bucket inválido.');
  return {endpoint:endpoint.origin,bucket:env.R2_BUCKET,access:env.R2_ACCESS_KEY_ID,secret:env.R2_SECRET_ACCESS_KEY};
 }
