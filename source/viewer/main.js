@@ -149,7 +149,8 @@ renderer.toneMappingExposure = config.exposure ?? 1;
 const initialViewport=readViewerSize(viewer)||{width:Math.max(1,window.innerWidth),height:Math.max(1,window.innerHeight)};
 renderer.setSize(initialViewport.width,initialViewport.height,false);
 
-renderer.setClearColor(0xD6D6D6);
+const STUDIO_TONE = 0xD6D6D6;
+renderer.setClearColor(STUDIO_TONE);
 
 renderer.setPixelRatio(
     Math.max(.5,Math.min(window.devicePixelRatio,pixelRatioCap)*look.resolution)
@@ -630,7 +631,7 @@ window.addEventListener('blur', () => {
 function isMoving(key,arrow){return keys.has(key)||keys.has(arrow)}
 
 // ==========================================
-// 9. SUELO BLANCO NEUTRO PARA TODOS LOS PROYECTOS
+// 9. SUELO NEUTRO DEL MISMO TONO QUE EL FONDO
 // ==========================================
 // The studio floor is independent of every customer model and its materials.
 const groundGeometry = new THREE.PlaneGeometry(
@@ -643,8 +644,16 @@ const groundGeometry = new THREE.PlaneGeometry(
 groundGeometry.rotateX(-Math.PI / 2);
 groundGeometry.translate(0, config.ground.y, 0);
 
-const groundMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
+// A neutral emissive base matches the backdrop without inheriting the
+// scene's lighting tint. The rough dielectric layer adds only subtle highlights.
+const groundMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x000000,
+    emissive: STUDIO_TONE,
+    emissiveIntensity: 1,
+    metalness: 0,
+    roughness: 0.74,
+    specularIntensity: 0.22,
+    envMapIntensity: 0.35,
     toneMapped: false,
     side: THREE.DoubleSide
 });
@@ -657,7 +666,7 @@ const groundMesh = new THREE.Mesh(
 groundMesh.castShadow = false;
 groundMesh.receiveShadow = false;
 
-// Keep the white base unaffected by HDRI, exposure and metallic reflections.
+// Keep the neutral base unaffected by exposure and metallic reflections.
 // Optional real shadows are composited on a separate transparent surface.
 if (look.shadow) {
     const shadowLayer = new THREE.Mesh(groundGeometry, new THREE.ShadowMaterial({
