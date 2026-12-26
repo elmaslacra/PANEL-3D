@@ -1,0 +1,87 @@
+{
+  "title": "Recorrido 3D",
+  "heading": "Recorrido 3D",
+  "description": "",
+  "enterLabel": "Recorrido interactivo",
+  "logo": null,
+  "visual": null,
+  "collision": null,
+  "environment": "assets/hdr/abandoned_garage_1k.hdr",
+  "offset": [
+    0,
+    0,
+    0
+  ],
+  "maxBoundsError": 0.2,
+  "ground": {
+    "size": 60,
+    "y": 0,
+    "texture": null
+  },
+  "player": {
+    "eyeHeight": 1.6,
+    "radius": 0.16,
+    "walkSpeed": 1.65,
+    "crouchEyeHeight": 0.6,
+    "startCrouched": false,
+    "crouchRatio": 0.65,
+    "minRadius": 0.055,
+    "relaxedHeadroom": -0.16,
+    "strictHeadroom": 0.12,
+    "maxStep": 0.22,
+    "minCrouchHeight": 0.45,
+    "jumpHeight": 0,
+    "gravity": 9.81
+  },
+  "spawnCandidates": [
+    [
+      0,
+      0,
+      0
+    ]
+  ],
+  "exposure": 0.8,
+  "lights": [
+    {
+      "type": "directional",
+      "color": "#ffffff",
+      "intensity": 1,
+      "position": [
+        -4,
+        7,
+        3
+      ]
+    },
+    {
+      "type": "directional",
+      "color": "#ffffff",
+      "intensity": 0.35,
+      "position": [
+        4,
+        3,
+        -3
+      ]
+    }
+  ],
+  "materialOverrides": {
+    "envMapIntensity": 1.5
+  },
+  "spawnDirection": null,
+  "collisionSettings": {
+    "precision": 100,
+    "filterDetails": true,
+    "compactDetailSize": 0.4,
+    "thinDetailSize": 0.11,
+    "paddedRailThickness": 0.22,
+    "protectPlatforms": true,
+    "minProtectedHeadroom": 0.025
+  },
+  "navigationParameters": [],
+  "renderQuality": {
+    "profile": "native-position",
+    "antialias": true,
+    "desktopPixelRatio": 1.75,
+    "mobilePixelRatio": 1.25,
+    "anisotropy": 16
+  }
+}

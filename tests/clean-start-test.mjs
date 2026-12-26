@@ -1,0 +1,10 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const editor=await fs.readFile('dist/editor.js','utf8');
+assert.doesNotMatch(editor,/localStorage|indexedDB|parquecor|pilot-analysis/);
+assert.match(editor,/await startBlank\(\);/);
+assert.match(editor,/sessionAssets.clear\(\);jobs.clear\(\);projects=\[blankProject\(id\)\];state=null/);
+const cfg=JSON.parse(await fs.readFile('dist/viewer/scene.json','utf8'));
+assert.equal(cfg.logo,null);assert.equal(cfg.visual,null);assert.equal(cfg.collision,null);assert.equal(cfg.ground.texture,null);
+assert.equal((await fs.readdir('dist/viewer/assets')).some(x=>x.endsWith('.glb')),false);
+console.log('PASS: no embedded customer or restoration from prior sessions');

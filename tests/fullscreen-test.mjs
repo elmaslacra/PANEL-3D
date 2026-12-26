@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createAutoFullscreen} from '../source/viewer/fullscreen.mjs';
+let allowed=true,active=false,calls=0;
+const controller=createAutoFullscreen({eligible:()=>allowed,active:()=>active,request:()=>{calls++;if(calls===1)return Promise.reject(Error('activation'));active=true;return Promise.resolve()}});
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+controller.landscape();await flush();assert.equal(calls,1);
+controller.gesture();await flush();assert.equal(calls,2);
+active=false;controller.gesture();assert.equal(calls,2);
+controller.portrait();allowed=false;controller.landscape();controller.gesture();assert.equal(calls,2);
+allowed=true;controller.landscape();await flush();assert.equal(calls,3);
+console.log('PASS: auto fullscreen on landscape, trusted-gesture fallback, no forcing after exit, unsupported device');

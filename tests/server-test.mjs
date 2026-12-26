@@ -1,0 +1,38 @@
+import {spawn} from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {tinyGLB} from './fixture.mjs';
+const data=await fs.mkdtemp(path.join(os.tmpdir(),'factory-test-')),token=randomBytes(32).toString('hex'),port=18942,base='http://127.0.0.1:'+port;
+const p=spawn(process.execPath,['server/server.mjs'],{env:{...process.env,PORT:String(port),FACTORY_DATA:data,ADMIN_TOKEN:token},stdio:['ignore','pipe','inherit']});
+try{
+ await new Promise((resolve,reject)=>{p.stdout.once('data',resolve);p.once('error',reject);p.once('exit',()=>reject(Error('server stopped')))});
+ assert.equal((await fetch(base+'/api/status')).status,401);
+ const login=await fetch(base+'/login',{method:'POST',body:new URLSearchParams({token}),redirect:'manual'}),cookie=login.headers.get('set-cookie').split(';')[0];assert.equal(login.status,303);
+ const headers={Cookie:cookie,'Content-Type':'application/json'};
+ const empty=await fetch(base+'/api/publish',{method:'POST',headers,body:JSON.stringify({config:{title:'Sin modelo'},assets:{}})});
+ assert.equal(empty.status,400);
+ assert.equal((await fetch(base+'/api/publish',{method:'POST',body:'{}'})).status,401);
+ const editor=await fetch(base+'/',{headers:{Cookie:cookie}}).then(r=>r.text());
+ assert.match(editor,/Sin archivo seleccionado/);assert.doesNotMatch(editor,/Parquecor|37,50 MB/);
+ assert.equal((await fetch(base+'/viewer/assets/scene.glb',{headers:{Cookie:cookie}})).status,404);
+ const customAssets={};
+ for(const k of ['visual','collision']){
+  const upload=await fetch(base+'/api/upload?name='+k+'.glb',{method:'POST',headers:{Cookie:cookie},body:tinyGLB()});
+  assert.equal(upload.status,200);customAssets[k]=(await upload.json()).key;
+ }
+ const custom=await fetch(base+'/api/publish',{method:'POST',headers,body:JSON.stringify({config:{title:'Otro cliente',logoEnabled:true,language:'fr',description:'Découvrez ce projet.',height:1.2,precision:50,experience:{walkMargin:7,pauseOrbit:false,mobileLogoScale:180},placement:{x:80,y:25,size:12},look:{exposure:1.25,ao:.4,shadow:true,hdri:false,antialias:false,resolution:.8,lightMode:'neutral'}},assets:customAssets})});
+ assert.equal(custom.status,200);
+ const customShare=(await custom.json()).url.split('/').pop();
+ const customConfig=await fetch(base+'/api/public/'+customShare+'/config').then(r=>r.json());
+ assert.equal(customConfig.logo,null);assert.equal(customConfig.logoEnabled,false);assert.equal(customConfig.ground.texture,null);assert.equal(customConfig.title,'Otro cliente');assert.ok(customConfig.lights.every(l=>l.color==='#ffffff'));
+ console.log('PASS: custom customer scene does not inherit pilot logo, floor or colored lights');
+ const publicView=await fetch(base+(await fetch(base+'/r/'+customShare,{redirect:'manual'})).headers.get('location'));
+ assert.equal(publicView.status,200);assert.doesNotMatch(await publicView.text(),/Parquecor/);
+ assert.equal(customConfig.player.eyeHeight,1.2);assert.equal(customConfig.collisionSettings.precision,50);assert.equal(customConfig.language,'fr');assert.equal(customConfig.experience.walkMargin,7);assert.equal(customConfig.logoPlacement.x,80);assert.equal(customConfig.look.ao,.4);
+ assert.deepEqual(Buffer.from(await fetch(base+customConfig.visual).then(r=>r.arrayBuffer())),tinyGLB());
+ console.log('PASS: empty publication rejected; uploaded model delivered unchanged');
+ console.log('PASS: private editor, authentication, published link, frozen config, public collision asset, anonymous write denial');
+}finally{p.kill();await fs.rm(data,{recursive:true,force:true})}

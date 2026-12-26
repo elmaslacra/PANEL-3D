@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {inspectModel,readModel,recommend} from '../dist/analyzer.mjs';
+import {configureLook} from '../dist/look.mjs';
+import {tinyGLB} from './fixture.mjs';
+const bytes=tinyGLB(),doc=await readModel(new File([bytes],'fixture.glb'));const result=inspectModel(doc,{bytes:bytes.length});
+assert.equal(result.tris,1);assert.equal(result.attributes.POSITION,'32 bits float');assert.equal(result.missing.length,0);
+const missing=inspectModel({...doc,images:[{uri:'texture.png'}]},{dependencies:[]});assert.equal(missing.missing.length,1);
+assert.ok(recommend(result,'park',false).nav.height>0);
+const conf=configureLook({}, {ao:12,exposure:-2,hdri:false,antialias:false});assert.equal(conf.look.ao,1);assert.equal(conf.exposure,.2);assert.equal(conf.renderQuality.antialias,false);assert.equal(conf.look.hdri,false);
+console.log('PASS: generic GLB analyzer, dependencies, recommendations, render settings');

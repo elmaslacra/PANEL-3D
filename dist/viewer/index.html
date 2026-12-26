@@ -1,0 +1,94 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Recorrido interactivo</title>
+
+    <link rel="stylesheet" href="./index.css?v=16">
+  <script type="module" crossorigin src="./assets/index-JhIMllzJ.js"></script>
+</head>
+
+<body>
+    <div id="orientation-gate" role="dialog" aria-modal="true" aria-labelledby="orientation-title" aria-describedby="orientation-description" tabindex="-1" hidden>
+        <div class="orientation-content">
+            <div class="orientation-device" aria-hidden="true"></div>
+            <h1 id="orientation-title">Gira el móvil</h1>
+            <p id="orientation-description" class="sr-only">Coloca el móvil en horizontal.</p>
+        </div>
+    </div>
+
+    <!-- Logotipo -->
+    <header id="heading">
+        <img alt="Logo del cliente">
+    </header>
+
+    <!-- Visor 3D -->
+    <div id="viewer"></div>
+
+    <!-- Pantalla de entrada -->
+    <div id="panel">
+
+        <span class="subtitle" data-i18n="subtitle">EXPERIENCIA INTERACTIVA 3D</span>
+
+        <h1>Recorrido 3D</h1>
+
+        <p>
+            Descubre nuestras instalaciones mediante
+            un recorrido libre en primera persona.
+        </p>
+
+        <p id="status" data-i18n="loading">Cargando modelo 3D...</p>
+
+        <details id="nav-settings-details" open>
+            <summary data-i18n="settings">Ajustes del recorrido</summary>
+            <div id="navigation-settings"></div>
+            <p id="settings-feedback" role="status" data-i18n="settingsInfo">Menor precisión permite rozar elementos pequeños. Los suelos y las plataformas conservan su colisión.</p>
+        </details>
+        <button id="enter" data-i18n="enter" disabled>
+            Recorrido interactivo
+        </button>
+
+        <div id="desktop-instructions" class="instructions">
+            <p><strong>W A S D</strong> — <span data-i18n="move">Desplazamiento</span></p>
+            <p><strong data-i18n="mouse">Ratón</strong> — <span data-i18n="look">Mirar alrededor</span></p>
+            <p><strong data-i18n="space">Espacio</strong> — <span data-i18n="jump">Saltar</span></p>
+            <p><strong>C</strong> — <span data-i18n="crouch">Agacharse</span> / <span data-i18n="standAria">Ponerse de pie</span></p>
+            <p><strong data-i18n="esc">ESC</strong> — <span data-i18n="exit">Salir del recorrido</span></p>
+        </div>
+
+        <div id="touch-instructions" class="instructions" hidden>
+            <p data-i18n="touchMove">Mantén pulsadas las flechas para caminar.</p>
+            <p id="touch-look-instruction" data-i18n="touchLook">Arrastra para mirar. Usa Saltar para subir escalones.</p>
+        </div>
+
+    </div>
+
+    <!-- Punto central -->
+    <div id="crosshair" hidden></div>
+    <div id="mode-hint" hidden role="status"></div>
+    <button id="jump-button" class="action-control" hidden type="button" aria-label="Saltar" data-i18n-aria="jump"><span class="jump-icon" aria-hidden="true">↑</span><span class="control-label" data-i18n="jump">Saltar</span></button>
+    <button id="height-toggle" class="action-control" hidden type="button" aria-label="Agacharse" data-i18n-aria="crouch" aria-pressed="false"><span class="crouch-icon" aria-hidden="true">↓</span><span class="control-label" data-i18n="crouch">Agacharse</span></button>
+
+    <div id="touch-controls" hidden>
+        <div class="direction-pad" role="group" aria-label="Desplazamiento" data-i18n-aria="move">
+            <button type="button" class="move-up" data-key="ArrowUp" aria-label="Avanzar" data-i18n-aria="forward"><span class="direction-icon" aria-hidden="true"></span></button>
+            <button type="button" class="move-left" data-key="ArrowLeft" aria-label="Ir a la izquierda" data-i18n-aria="left"><span class="direction-icon" aria-hidden="true"></span></button>
+            <button type="button" class="move-down" data-key="ArrowDown" aria-label="Retroceder" data-i18n-aria="back"><span class="direction-icon" aria-hidden="true"></span></button>
+            <button type="button" class="move-right" data-key="ArrowRight" aria-label="Ir a la derecha" data-i18n-aria="right"><span class="direction-icon" aria-hidden="true"></span></button>
+        </div>
+    </div>
+
+    <div id="view-actions">
+        <button id="fullscreen-toggle" type="button" data-i18n-aria="fullscreen" aria-label="Pantalla completa" aria-pressed="false"><span class="fullscreen-icon" aria-hidden="true"></span></button>
+        <button id="exit-tour" type="button" data-i18n="panorama" hidden>Vista panorámica</button>
+    </div>
+    <div id="fullscreen-hint" role="status" hidden></div>
+
+
+</body>
+</html>
