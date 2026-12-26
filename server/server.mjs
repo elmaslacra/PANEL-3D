@@ -13,6 +13,8 @@ import {configureGenericScene} from '../source/viewer/project-config.mjs';
 import {configureLook} from '../source/viewer/look.mjs';
 import {makeR2,r2Config} from './r2.mjs';
 import {publishToR2,readR2Manifest,assetTypes} from './r2-delivery.mjs';
+import {getLink,listLinks,publishCommercial,changeLink} from './publications.mjs';
+import {validSlug} from '../worker/links.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),dist=path.join(root,'dist'),data=path.resolve(process.env.FACTORY_DATA||path.join(root,'data'));
 const token=process.env.ADMIN_TOKEN;if(!token||token.length<24)throw Error('Define ADMIN_TOKEN con al menos 24 caracteres aleatorios.');
 const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||8080),max=Number(process.env.MAX_UPLOAD_MB||300)*1024*1024;
@@ -66,6 +68,10 @@ const server=http.createServer(async(req,res)=>{try{
  if(method==='POST'&&req.headers.origin){const expected=(process.env.PUBLIC_ORIGIN||'http://'+req.headers.host).replace(/\/$/,'');if(req.headers.origin!==expected)return fail(res,'Origen no autorizado',403)}
  if(method==='GET'&&p==='/api/status')return json(res,{server:true,storage:cloudRequested?'r2':'local',r2Configured:!!r2});
  if(method==='GET'&&p==='/api/r2/status'){if(!r2)return json(res,{connected:false,message:r2Error||'Cloudflare sin configurar'});try{await r2.check();return json(res,{connected:true,message:'Cloudflare R2 conectado'})}catch(e){return json(res,{connected:false,message:e.message})}}
+ if(p==='/api/publications'&&method==='GET'){if(!r2)return fail(res,'Cloudflare no configurado',503);return json(res,{items:await listLinks(r2)})}
+ if(p==='/api/publications/check'&&method==='GET'){if(!r2)return fail(res,'Cloudflare no configurado',503);const slug=u.searchParams.get('slug');if(!validSlug(slug))return fail(res,'Nombre de enlace inválido');return json(res,{available:!(await getLink(r2,slug))})}
+ const manage=p.match(/^\/api\/publications\/([a-z0-9-]+)$/);
+ if(manage&&method==='POST'){if(!r2)return fail(res,'Cloudflare no configurado',503);const input=JSON.parse(await body(req,4000));return json(res,await changeLink(r2,manage[1],input.action,input.version))}
  if(method==='POST'&&p==='/api/upload'){const name=String(u.searchParams.get('name')||'');if(!name.toLowerCase().endsWith('.glb'))return fail(res,'Solo GLB');const key=id()+'.glb',dest=path.join(uploadDir,key);await upload(req,dest);const f=await fs.open(dest);const b=Buffer.alloc(4);await f.read(b,0,4,0);await f.close();if(b.toString()!=='glTF'){await fs.rm(dest);return fail(res,'No es un GLB válido')}return json(res,{key})}
  if(method==='POST'&&p==='/api/upload-texture'){
   const name=String(u.searchParams.get('name')||''),ext=path.extname(name).toLowerCase().replace(/^\.jpeg$/,'.jpg');
@@ -77,7 +83,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!validImage){await fs.rm(dest,{force:true});return fail(res,'Imagen inválida')}
   return json(res,{key})
  }
- if(method==='POST'&&p==='/api/publish'){if(cloudRequested&&!r2)return fail(res,r2Error||'Cloudflare no configurado',503);const input=JSON.parse(await body(req));const supplied=input.assets||{},assets=Object.fromEntries(['visual','collision','floorTexture','wallsTexture'].filter(k=>supplied[k]).map(k=>[k,supplied[k]]));if(!assets.visual||!assets.collision)return fail(res,'Selecciona ambos GLB');for(const k of ['visual','collision'])if(assets[k]){if(!/^[a-f0-9]{40}\.glb$/.test(assets[k]))return fail(res,'Archivo inválido');await fs.access(path.join(uploadDir,assets[k]))}for(const k of ['floorTexture','wallsTexture'])if(assets[k]){if(typeof assets[k]!=='string'||!(/^[a-f0-9]{40}\.(?:jpg|png|webp)$/).test(assets[k]))return fail(res,'Textura inválida');await fs.access(path.join(uploadDir,assets[k]))}const share=id();let logo=input.config?.logo;if(logo&&!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo))return fail(res,'Logo inválido');const meta={config:configFor(input.config,assets,share),assets,profile:input.config?.profile,logo};if(r2)await publishToR2(r2,share,meta,uploadDir);else await fs.writeFile(path.join(data,'published',share+'.json'),JSON.stringify(meta),{flag:'wx'});return json(res,{url:'/r/'+share,storage:r2?'r2':'local'})}
+ if(method==='POST'&&p==='/api/publish'){if(cloudRequested&&!r2)return fail(res,r2Error||'Cloudflare no configurado',503);const input=JSON.parse(await body(req));const supplied=input.assets||{},assets=Object.fromEntries(['visual','collision','floorTexture','wallsTexture'].filter(k=>supplied[k]).map(k=>[k,supplied[k]]));if(!assets.visual||!assets.collision)return fail(res,'Selecciona ambos GLB');for(const k of ['visual','collision'])if(assets[k]){if(!/^[a-f0-9]{40}\.glb$/.test(assets[k]))return fail(res,'Archivo inválido');await fs.access(path.join(uploadDir,assets[k]))}for(const k of ['floorTexture','wallsTexture'])if(assets[k]){if(typeof assets[k]!=='string'||!(/^[a-f0-9]{40}\.(?:jpg|png|webp)$/).test(assets[k]))return fail(res,'Textura inválida');await fs.access(path.join(uploadDir,assets[k]))}const share=id();let logo=input.config?.logo;if(logo&&!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo))return fail(res,'Logo inválido');const meta={config:configFor(input.config,assets,share),assets,profile:input.config?.profile,logo};if(r2&&input.publication){const publication=await publishCommercial(r2,share,meta,uploadDir,input.publication);return json(res,{url:publication.url,storage:'r2',publication})}if(r2)await publishToR2(r2,share,meta,uploadDir);else await fs.writeFile(path.join(data,'published',share+'.json'),JSON.stringify(meta),{flag:'wx'});return json(res,{url:'/r/'+share,storage:r2?'r2':'local'})}
  if(method==='POST'&&p==='/api/analyze-blend'){
   if(inspecting||converting)return fail(res,'Hay un trabajo de Blender en curso',409);
   const name=String(u.searchParams.get('name')||'');if(!name.toLowerCase().endsWith('.blend'))return fail(res,'Solo .blend');
@@ -89,6 +95,6 @@ const server=http.createServer(async(req,res)=>{try{
  const job=p.match(/^\/api\/job\/([a-f0-9]{40})(?:\/(visual|collision))?$/);if(method==='GET'&&job){const j=jobs.get(job[1]);if(!j)return fail(res,'Trabajo no encontrado',404);if(!job[2])return json(res,j);if(j.status!=='done')return fail(res,'Trabajo no terminado',409);return file(res,path.join(data,'jobs',job[1],'out','03_export',job[2]==='visual'?'scene.glb':'collision.glb'))}
  if(method==='GET'){const target=path.resolve(dist,p==='/'?'index.html':p.slice(1));if(!target.startsWith(dist+path.sep))return fail(res,'No autorizado',403);return file(res,target)}
  return fail(res,'No encontrado',404)
-}catch(e){if(!res.headersSent)fail(res,e.message||'Error',500);else res.end()}});
+}catch(e){if(!res.headersSent)fail(res,e.message||'Error',[400,404,409,503].includes(e.status)?e.status:500);else res.end()}});
 server.listen(port,host,()=>console.log('Fábrica 3D: http://'+host+':'+port));
 

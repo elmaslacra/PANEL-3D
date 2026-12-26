@@ -28,6 +28,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const base = import.meta.env.BASE_URL;
 const params=new URLSearchParams(location.search);
+const publishedSlug=location.pathname.match(/^\/([a-z0-9][a-z0-9-]{0,63})\/?$/)?.[1];
+if(publishedSlug&&!params.has('published')&&publishedSlug!=='viewer')params.set('published',publishedSlug);
 const previewId=params.get('previewId');
 let incoming=null,malformedLink=false;
 try{const encoded=params.get('config')||(location.hash?decodeURIComponent(location.hash.slice(1)):null);if(encoded)incoming=JSON.parse(encoded);}catch{malformedLink=true;}
@@ -1032,3 +1034,4 @@ renderer.setAnimationLoop((time) => {
       if(time-fpsStart>=2000){const ms=(time-fpsStart)/fpsFrames;window.parent.postMessage({type:'factory-preview',id:previewId,status:'performance',fps:1000/ms,frameMs:ms},location.origin);fpsStart=time;fpsFrames=0;}
     }
 });
+

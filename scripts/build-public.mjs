@@ -1,0 +1,11 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),src=path.join(root,'dist','viewer'),out=path.join(root,'public-worker','viewer');
+await fs.rm(path.join(root,'public-worker'),{recursive:true,force:true});
+await fs.mkdir(path.join(out,'assets','hdr'),{recursive:true});
+const html=await fs.readFile(path.join(src,'index.html'),'utf8'),bundle=html.match(/src="\.\/assets\/(index-[A-Za-z0-9_-]+\.js)"/)?.[1];
+if(!bundle)throw Error('No se encontró el bundle del visor');
+await fs.writeFile(path.join(out,'index.html'),html.replace('<head>','<head>\n    <base href="/viewer/">'));
+for(const f of ['index.css','assets/'+bundle,'assets/hdr/abandoned_garage_1k.hdr'])await fs.copyFile(path.join(src,f),path.join(out,f));
+console.log('Visor público listo. Solo se incluyen HTML, CSS, JS y HDRI.');

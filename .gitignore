@@ -3,3 +3,5 @@ data/
 .env
 *.log
 source/viewer/dist/
+public-worker/
+.wrangler/
