@@ -7,6 +7,10 @@ import {makeR2,r2Config,manifestKey} from '../server/r2.mjs';
 import {publishToR2,readR2Manifest} from '../server/r2-delivery.mjs';
 const endpoint='https://'+'a'.repeat(32)+'.r2.cloudflarestorage.com',cfg=r2Config({R2_ENDPOINT:endpoint,R2_BUCKET:'panel-3d',R2_ACCESS_KEY_ID:'example-id',R2_SECRET_ACCESS_KEY:'example-secret'});
 assert.equal(r2Config({}),null);assert.throws(()=>r2Config({R2_ENDPOINT:endpoint}),/Faltan/);assert.throws(()=>r2Config({R2_ENDPOINT:'https://evil.example',R2_BUCKET:'panel-3d',R2_ACCESS_KEY_ID:'example',R2_SECRET_ACCESS_KEY:'example'}),/Endpoint|Endpoint|endpoint/);
+const localEnv={R2_ENDPOINT:endpoint,R2_BUCKET:'panel-3d',R2_ACCESS_KEY_ID:'example-id',R2_SECRET_ACCESS_KEY:'example-secret'};
+for (const suffix of ['', '/', '/panel-3d', '/panel-3d/']) assert.equal(r2Config({...localEnv,R2_ENDPOINT:endpoint+suffix}).endpoint,endpoint);
+for (const suffix of ['/another-bucket','/panel-3d/file.glb','/panel-3d?x=1','/panel-3d#fragment']) assert.throws(()=>r2Config({...localEnv,R2_ENDPOINT:endpoint+suffix}),/Endpoint/);
+const eu=endpoint.replace('.r2.','.eu.r2.');assert.equal(r2Config({...localEnv,R2_ENDPOINT:eu+'/panel-3d'}).endpoint,eu);
 const objects=new Map(),calls=[];
 let failKey=null;
 const mock=async(url,options)=>{
@@ -23,7 +27,7 @@ const mock=async(url,options)=>{
  if(u.searchParams.has('list-type'))return new Response('<ListBucketResult/>');
  return objects.has(key)?new Response(objects.get(key)):new Response(null,{status:404});
 };
-const r2=makeR2(cfg,{fetchImpl:mock,now:()=>new Date('2026-12-26T12:00:00Z')});
+const r2=makeR2(r2Config({...localEnv,R2_ENDPOINT:endpoint+'/panel-3d'}),{fetchImpl:mock,now:()=>new Date('2026-12-26T12:00:00Z')});
 await r2.check();
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'panel-r2-test-'));
 try{
