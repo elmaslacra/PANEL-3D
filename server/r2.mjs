@@ -23,6 +23,7 @@ export function makeR2(c,{fetchImpl=fetch,now=()=>new Date()}={}){
   const date=now().toISOString().replace(/[:-]|\.\d{3}/g,''),day=date.slice(0,8),scope=day+'/auto/s3/aws4_request';
   const headers={'host':new URL(c.endpoint).host,'x-amz-content-sha256':hash,'x-amz-date':date};
   if(type)headers['content-type']=type;
+  if(method==='GET')headers['accept-encoding']='identity';
   for(const name of ['if-match','if-none-match'])if(condition[name])headers[name]=condition[name];
   const names=Object.keys(headers).sort(),signed=names.join(';'),canonical=names.map(k=>k+':'+headers[k]+'\n').join('');
   const text=[method,uri,qs,canonical,signed,hash].join('\n');
