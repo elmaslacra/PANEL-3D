@@ -1,6 +1,6 @@
 export const ENVIRONMENT_DEFAULTS=Object.freeze({
- floor:Object.freeze({material:'solid',color:'#d6d6d6',reflection:.22,metalness:0,roughness:.74}),
- walls:Object.freeze({material:'backdrop',color:'#d6d6d6',reflection:.15,metalness:0,roughness:.8,height:4,margin:2})
+ floor:Object.freeze({material:'solid',color:'#d6d6d6',reflection:.22,metalness:0,roughness:.74,tile:2}),
+ walls:Object.freeze({material:'backdrop',color:'#d6d6d6',reflection:.15,metalness:0,roughness:.8,tile:2,height:4,margin:2})
 });
 const surfaceNumber=(raw,fallback,min,max)=>raw==null||!Number.isFinite(Number(raw))?fallback:Math.max(min,Math.min(max,Number(raw)));
 const surfaceColor=(raw,fallback)=>typeof raw==='string'&&/^#[0-9a-f]{6}$/i.test(raw)?raw.toLowerCase():fallback;
@@ -10,7 +10,8 @@ export function normalizeEnvironment(raw={}){
   color:surfaceColor(data?.color,defaults.color),
   reflection:surfaceNumber(data?.reflection,defaults.reflection,0,1),
   metalness:surfaceNumber(data?.metalness,defaults.metalness,0,1),
-  roughness:surfaceNumber(data?.roughness,defaults.roughness,.05,1)
+  roughness:surfaceNumber(data?.roughness,defaults.roughness,.05,1),
+  tile:surfaceNumber(data?.tile,defaults.tile,.25,20)
  });
  return {floor:surface(raw?.floor,ENVIRONMENT_DEFAULTS.floor,['solid']),
  walls:{...surface(raw?.walls,ENVIRONMENT_DEFAULTS.walls,['backdrop','solid']),

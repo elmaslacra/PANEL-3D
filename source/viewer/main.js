@@ -76,6 +76,7 @@ if(!params.has('published') && incoming){
   config.experience=normalizeExperience(patch.experience);
   Object.assign(config,normalizeDelivery(patch));
   if(patch.look)configureLook(config,patch.look);
+  config.surfaceTextures=Object.fromEntries(['floor','walls'].filter(k=>typeof patch.surfaceTextures?.[k]==='string'&&patch.surfaceTextures[k].startsWith('blob:')).map(k=>[k,patch.surfaceTextures[k]]));
  }catch(e){console.warn('Configuración inválida',e);}
 }
 if(!config.visual||!config.collision){reportError('No hay ningún modelo cargado.');throw Error('No hay ningún modelo cargado.');}
@@ -634,23 +635,34 @@ function isMoving(key,arrow){return keys.has(key)||keys.has(arrow)}
 // 9. ENTORNO DEL ESTUDIO (independiente del modelo y las colisiones).
 // ==========================================
 const floorBaseSize=config.ground.size;
-function studioMaterial(settings,side=THREE.FrontSide){
+function studioMaterial(settings,side=THREE.FrontSide,textureURL){
  const color=new THREE.Color(settings.color);
- return new THREE.MeshPhysicalMaterial({
+ const material=new THREE.MeshPhysicalMaterial({
   color:color.clone().multiplyScalar(settings.metalness),
   emissive:color.clone().multiplyScalar(1-settings.metalness),
   emissiveIntensity:1,metalness:settings.metalness,roughness:settings.roughness,
   specularIntensity:settings.reflection,envMapIntensity:settings.reflection*1.6,
   toneMapped:false,side
  });
+ if(textureURL){
+  const texture=new THREE.TextureLoader().load(asset(textureURL),undefined,undefined,()=>console.warn('No se pudo cargar la textura del entorno.'));
+  texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  material.map=texture;material.emissiveMap=texture;
+ }
+ return material;
+}
+function tileGeometry(geometry,width,height,tile){
+ const uv=geometry.attributes.uv;uv.setXY(0,0,height/tile);uv.setXY(1,width/tile,height/tile);uv.setXY(2,0,0);uv.setXY(3,width/tile,0);uv.needsUpdate=true;
 }
 const groundGeometry=new THREE.PlaneGeometry(floorBaseSize,floorBaseSize,1,1);
 groundGeometry.rotateX(-Math.PI/2);groundGeometry.translate(0,config.ground.y,0);
-const groundMaterial=studioMaterial(studio.floor,THREE.DoubleSide);
+const groundMaterial=studioMaterial(studio.floor,THREE.DoubleSide,config.surfaceTextures?.floor);
 const groundMesh=new THREE.Mesh(groundGeometry,groundMaterial);
 groundMesh.castShadow=false;groundMesh.receiveShadow=false;
 function resizeStudioFloor(size){
  groundMesh.scale.set(size/floorBaseSize,1,size/floorBaseSize);
+ if(config.surfaceTextures?.floor)tileGeometry(groundGeometry,size,size,studio.floor.tile);
 }
 resizeStudioFloor(floorBaseSize);
 if(look.shadow){
@@ -669,9 +681,10 @@ function addStudioWalls(area,bounds){
  const z0=Math.max(-area.edge,area.z-area.radius)-d,z1=Math.min(area.edge,area.z+area.radius)+d;
  const width=x1-x0,depth=z1-z0,height=Math.max(w.height,bounds.max.y-config.ground.y+.5);
  const cx=(x0+x1)/2,cz=(z0+z1)/2,y=config.ground.y+height/2;
- const material=studioMaterial(w,THREE.FrontSide);
+ const material=studioMaterial(w,THREE.FrontSide,config.surfaceTextures?.walls);
  const add=(size,x,z,rotation)=>{
   const geometry=new THREE.PlaneGeometry(size,height,1,1);
+  if(config.surfaceTextures?.walls)tileGeometry(geometry,size,height,w.tile);
   const wall=new THREE.Mesh(geometry,material);
   wall.position.set(x,y,z);wall.rotation.y=rotation;
   // Front faces face inward. From a drone camera outside, the near plane is invisible.

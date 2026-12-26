@@ -8,6 +8,8 @@ let referenceFiles=[],referenceURLs=[],analysisFile=null,dependencies=[],current
 const profiles={native:{name:'GLB visual',size:'—'}};
 let currentPreview=null,previewTimer,selectionEpoch=0,switching=false;
 let deliveryURLs=[];
+const textureKinds=['floor','walls'];const textureKey=k=>k+'Texture';
+let textures={},textureRevision={floor:0,walls:0};
 const jobs=new Map(),publishing=new Set();
 const blankProject=id=>({id,title:'Nuevo proyecto',profile:'native',precision:100,height:1.6,jump:.3,jumpEnabled:false,crouchEnabled:true,logoEnabled:false,placement:{x:50,y:10,size:15},look:{...LOOK_DEFAULTS,lightMode:'neutral',reflection:1.5},spaceType:'general'});
 const readyModel=()=>!!state&&(!!(files.visual&&files.collision));
@@ -21,7 +23,7 @@ $('advancedToggle').onclick=()=>setAdvanced($('advanced').hidden);
 
 function selectedVisual(){return files.visual?{name:files.visual.name,size:mb(files.visual.size)}:{name:'Sin modelo',size:'—'}}
 function previewSignature(){return JSON.stringify(patch())}
-function samePreview(){return currentPreview?.signature===previewSignature()&&currentPreview.visual===files.visual&&currentPreview.collision===files.collision}
+function samePreview(){return currentPreview?.signature===previewSignature()&&currentPreview.visual===files.visual&&currentPreview.collision===files.collision&&textureKinds.every(k=>currentPreview.textures?.[k]===files[textureKey(k)])}
 function renderPreviewStatus(){
  const current=currentPreview;
  const pending=current&&!samePreview();
@@ -80,7 +82,7 @@ async function select(id){
  for(const key of ['sourceFile','visual','collision','logo','analysisFile','dependencies','referenceImages'])$(key).value='';
  $('link').value='';$('deliveryMessage').textContent='';$('deliveryNote').textContent='';$('analysisFileLabel').textContent='';$('analysisTarget').value='source';$('referenceShelf').hidden=true;$('copyGuide').textContent='Copiar solicitud al cliente';
  $('notice').hidden=true;clearAnalysis();setAdvanced(false);setTab('visualPanel');logoMode=false;drag=false;$('placement').hidden=true;$('logoEdit').textContent='Posicionar logo';
- analysisFile=null;dependencies=[];referenceFiles=[];renderReferences();files={};sourceFile=null;
+ analysisFile=null;dependencies=[];referenceFiles=[];renderReferences();files={};textures={};for(const k of textureKinds){textureRevision[k]++;envControls[k].textureInput.value='';envControls[k].optimizeMode.value='2048';}updateTextureControls();sourceFile=null;
  state=structuredClone(projects.find(p=>p.id===id)||blankProject(id));state.look=normalizeLook(state.look);Object.assign(state,normalizeDelivery(state));state.experience=normalizeExperience(state.experience);state.spaceType=state.spaceType||'general';
  render();renderProjects();
  let vals;
@@ -104,22 +106,23 @@ function apply(){
  stopPreview();
  logoMode=false;$('placement').hidden=true;$('logoEdit').textContent='Posicionar logo';
  const p=patch(),id=crypto.randomUUID(),visual=selectedVisual();
- currentPreview={id,signature:previewSignature(),visual:files.visual,collision:files.collision,profile:files.visual?'custom':state.profile,name:visual.name,size:visual.size,status:'loading',message:'Cargando modelo…'};
+ currentPreview={id,signature:previewSignature(),visual:files.visual,collision:files.collision,profile:files.visual?'custom':state.profile,name:visual.name,size:visual.size,textures:Object.fromEntries(textureKinds.map(k=>[k,files[textureKey(k)]])),status:'loading',message:'Cargando modelo…'};
  if(files.visual&&files.collision){p.visual=URL.createObjectURL(files.visual);p.collision=URL.createObjectURL(files.collision);blobUrls=[p.visual,p.collision]}
+ p.surfaceTextures=textureURLs(files,blobUrls);
  const url=new URL('./viewer/',location.href);url.searchParams.set('previewId',id);url.hash=encodeURIComponent(JSON.stringify(p));
  replaceFrame(url.href);refresh();armPreviewTimeout();
 }
 for(const k of ['title','description','language','precision','height','jump','jumpEnabled','crouchEnabled','size','logoEnabled','walkMargin','pauseOrbit','mobileLogoScale'])$(k).addEventListener('input',()=>{readInputs();state.published=false;refresh()});
 document.querySelectorAll('[name=profile]').forEach(x=>x.onchange=()=>{readInputs();state.published=false;refresh()});
 $('apply').onclick=apply;$('save').onclick=()=>{readInputs();save();notify('Ajustes guardados durante esta sesión. Publica para conservar la entrega.')};
-$('new').onclick=async()=>{if(state&&(sourceFile||files.visual||files.collision||state.logo||referenceFiles.length)&&!confirm('¿Iniciar un proyecto nuevo? Se descartará el borrador actual. Las entregas publicadas no se eliminan.'))return;await startBlank();notify('Nuevo proyecto independiente. Sube el archivo de origen.')};
+$('new').onclick=async()=>{if(state&&(sourceFile||files.visual||files.collision||state.logo||referenceFiles.length||textureKinds.some(k=>files[textureKey(k)]))&&!confirm('¿Iniciar un proyecto nuevo? Se descartará el borrador actual. Las entregas publicadas no se eliminan.'))return;await startBlank();notify('Nuevo proyecto independiente. Sube el archivo de origen.')};
 for(const kind of ['visual','collision'])$(kind).onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!f.name.toLowerCase().endsWith('.glb'))return notify('Selecciona un archivo GLB.');const c=context();try{await dbOp('readwrite',c.id+':'+kind,f);recordProject(c.id,{published:false});if(!isCurrent(c))return;files[kind]=f;clearAnalysis();save();refresh();notify(f.name+' guardado. Pulsa Aplicar para actualizar.')}catch(err){if(isCurrent(c))notify('No se pudo guardar: '+err.message)}};
 $('logo').onchange=async e=>{const f=e.target.files[0];if(!f)return;const c=context();try{const bmp=await createImageBitmap(f);const canvas=document.createElement('canvas'),s=Math.min(1,480/Math.max(bmp.width,bmp.height));canvas.width=Math.max(1,Math.round(bmp.width*s));canvas.height=Math.max(1,Math.round(bmp.height*s));canvas.getContext('2d').drawImage(bmp,0,0,canvas.width,canvas.height);const logo=canvas.toDataURL('image/webp',.9);recordProject(c.id,{logo,logoEnabled:true,published:false});if(!isCurrent(c)){bmp.close();return;}state.logo=logo;state.logoEnabled=true;$('logoEnabled').checked=true;bmp.close();refresh();save();setLogoMode(true);notify('Arrastra el logo hasta la posición que prefieras.');}catch{notify('No se pudo leer la imagen.');}};
 function setLogoMode(value){if(value&&!logoURL())return notify('Añade el logo del cliente primero.');logoMode=value;$('placement').hidden=!value;$('logoEdit').textContent=value?'Terminar posición':'Posicionar logo';renderPreviewStatus();if(!value)apply()}
 $('logoEdit').onclick=()=>setLogoMode(!logoMode);$('editLogo2').onclick=()=>setLogoMode(true);
 document.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.pos.split(',').map(Number);state.placement.x=x;state.placement.y=y;refresh();setLogoMode(true)});
 let drag=false;$('placement').onpointerdown=e=>{drag=true;$('placement').setPointerCapture(e.pointerId);moveLogo(e)};$('placement').onpointermove=e=>{if(drag)moveLogo(e)};$('placement').onpointerup=()=>{drag=false;save()};function moveLogo(e){const r=$('placement').getBoundingClientRect();const half=state.placement.size/2;state.placement.x=Math.max(half,Math.min(100-half,(e.clientX-r.left)*100/r.width));state.placement.y=Math.max(7,Math.min(93,(e.clientY-r.top)*100/r.height));refresh()}
-$('publish').onclick=async()=>{readInputs();save();if(!(files.visual&&files.collision))return notify('Necesitas los dos GLB antes de preparar la entrega.');if((files.visual&&!files.collision)||(!files.visual&&files.collision))return notify('Los dos GLB deben pertenecer al mismo proyecto.');const c=context(),cfg=structuredClone(patch()),snapshot={...files};try{let link;if(server){publishing.add(c.id);$('publish').disabled=true;const assets={};for(const k of ['visual','collision'])if(snapshot[k]){const r=await fetch('/api/upload?name='+encodeURIComponent(snapshot[k].name),{method:'POST',body:snapshot[k]});if(!r.ok)throw Error(await r.text());assets[k]=(await r.json()).key}const r=await fetch('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({config:cfg,assets})});if(!r.ok)throw Error(await r.text());link=new URL((await r.json()).url,location.origin).href;recordProject(c.id,{published:true});if(!isCurrent(c))return;refresh();$('deliveryMessage').textContent='Enlace de cliente creado. La configuración queda congelada y no muestra el editor.';$('deliveryNote').textContent='Funcionará para el cliente cuando este servidor tenga un dominio HTTPS accesible desde internet.'}else{const visual=URL.createObjectURL(snapshot.visual),collision=URL.createObjectURL(snapshot.collision);deliveryURLs.push(visual,collision);const viewerURL=new URL('./viewer/',location.href);viewerURL.hash=encodeURIComponent(JSON.stringify({...cfg,visual,collision}));link=viewerURL.href;$('deliveryMessage').textContent='Vista de prueba local preparada.';$('deliveryNote').textContent='Solo funciona en este navegador mientras el editor permanezca abierto y el proyecto actual siga activo. No es un enlace comercial ni se puede compartir con otros dispositivos.';}$('deliveryMessage').textContent+=' Idioma: '+LANGUAGES[cfg.language]+'.';$('link').value=link;$('delivery').showModal()}catch(e){if(isCurrent(c))notify('No se pudo publicar: '+e.message)}finally{publishing.delete(c.id);if(!switching&&state.id===c.id)refresh()}};
+$('publish').onclick=async()=>{readInputs();save();if(!(files.visual&&files.collision))return notify('Necesitas los dos GLB antes de preparar la entrega.');if((files.visual&&!files.collision)||(!files.visual&&files.collision))return notify('Los dos GLB deben pertenecer al mismo proyecto.');const c=context(),cfg=structuredClone(patch()),snapshot={...files};try{let link;if(server){publishing.add(c.id);$('publish').disabled=true;const assets={};for(const k of ['visual','collision',...textureKinds.map(textureKey)])if(snapshot[k]){const r=await fetch((k.endsWith('Texture')?'/api/upload-texture':'/api/upload')+'?name='+encodeURIComponent(snapshot[k].name),{method:'POST',body:snapshot[k]});if(!r.ok)throw Error(await r.text());assets[k]=(await r.json()).key}const r=await fetch('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({config:cfg,assets})});if(!r.ok)throw Error(await r.text());link=new URL((await r.json()).url,location.origin).href;recordProject(c.id,{published:true});if(!isCurrent(c))return;refresh();$('deliveryMessage').textContent='Enlace de cliente creado. La configuración queda congelada y no muestra el editor.';$('deliveryNote').textContent='Funcionará para el cliente cuando este servidor tenga un dominio HTTPS accesible desde internet.'}else{const visual=URL.createObjectURL(snapshot.visual),collision=URL.createObjectURL(snapshot.collision);deliveryURLs.push(visual,collision);const viewerURL=new URL('./viewer/',location.href);viewerURL.hash=encodeURIComponent(JSON.stringify({...cfg,visual,collision,surfaceTextures:textureURLs(snapshot,deliveryURLs)}));link=viewerURL.href;$('deliveryMessage').textContent='Vista de prueba local preparada.';$('deliveryNote').textContent='Solo funciona en este navegador mientras el editor permanezca abierto y el proyecto actual siga activo. No es un enlace comercial ni se puede compartir con otros dispositivos.';}$('deliveryMessage').textContent+=' Idioma: '+LANGUAGES[cfg.language]+'.';$('link').value=link;$('delivery').showModal()}catch(e){if(isCurrent(c))notify('No se pudo publicar: '+e.message)}finally{publishing.delete(c.id);if(!switching&&state.id===c.id)refresh()}};
 $('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText($('link').value);notify('Enlace copiado.')}catch{$('link').select();notify('Selecciona y copia el enlace.')}};$('openLink').onclick=()=>open($('link').value,'_blank','noopener');$('closeDialog').onclick=()=>$('delivery').close();
 $('sourceFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(sourceFile||files.visual||files.collision){if(!confirm('¿Cambiar el archivo de origen? Se restablecerá el borrador para no mezclar modelos.')){e.target.value='';return}await startBlank();}const c=context();try{await dbOp('readwrite',c.id+':source',f);if(!isCurrent(c))return;sourceFile=f;analysisFile=null;dependencies=[];$('analysisFile').value='';$('dependencies').value='';$('analysisFileLabel').textContent='';clearAnalysis();jobs.delete(c.id);syncConversion()}catch(err){if(isCurrent(c))notify('No se pudo guardar el origen: '+err.message)}};
 $('convert').onclick=async()=>{
@@ -160,16 +163,27 @@ for(const [key,label,min,max,step,suffix] of lookControls){
 const environmentRanges=[
  ['reflection','Reflejos',0,1,.05,'%'],
  ['metalness','Metalizado',0,1,.05,'%'],
- ['roughness','Rugosidad',.05,1,.05,'%']
+ ['roughness','Rugosidad',.05,1,.05,'%'],
+ ['tile','Tamaño de repetición',.25,20,.25,' m']
 ];
 const envControls={};
-for(const [kind,title,choices] of [['floor','Suelo',[['solid','Liso']]],['walls','Paredes y fondo',[['backdrop','Fondo continuo'],['solid','Paredes lisas']]]]){
+for(const [kind,title,choices] of [['floor','Suelo',[['solid','Liso']]],['walls','Paredes y fondo',[['backdrop','Fondo continuo'],['solid','Paredes']]]]){
  const section=document.createElement('div');section.className='environment-group';section.append(elem('h3','',title));
  const field=elem('label','field','Superficie');const select=document.createElement('select');select.id='env_'+kind+'_material';
  for(const [value,name] of choices){const option=elem('option','',name);option.value=value;select.append(option)}field.append(select);if(choices.length>1)section.append(field);
  const colorLabel=elem('label','field','Color'),colorRow=elem('span','environment-color'),color=document.createElement('input'),colorOutput=elem('output','','');
  color.type='color';color.id='env_'+kind+'_color';colorOutput.id=color.id+'Out';colorRow.append(color,colorOutput);colorLabel.append(colorRow);section.append(colorLabel);
  const controls={material:select,color,colorOutput,ranges:{}};
+ const textureBox=elem('div','texture-box'),uploadLabel=elem('label','upload','Subir textura'),textureInput=document.createElement('input');
+ textureInput.type='file';textureInput.accept='image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';textureInput.id='texture_'+kind;uploadLabel.append(textureInput);
+ const info=elem('div','hint','Sin textura · JPG, PNG o WebP');info.setAttribute('aria-live','polite');
+ const actions=elem('div','texture-actions'),optimizeMode=document.createElement('select');optimizeMode.setAttribute('aria-label','Resolución máxima de textura');
+ for(const [v,label] of [['4096','4K · Alta fidelidad'],['2048','2K · Equilibrada'],['1024','1K · Ligera']]){const opt=elem('option','',label);opt.value=v;optimizeMode.append(opt)}optimizeMode.value='2048';
+ const optimize=elem('button','','Optimizar'),restore=elem('button','quiet','Usar original'),remove=elem('button','quiet','Quitar textura');
+ actions.append(optimizeMode,optimize,restore,remove);textureBox.append(uploadLabel,info,actions);section.append(textureBox);
+ Object.assign(controls,{textureInput,info,actions,optimizeMode,optimize,restore,remove});
+ textureInput.onchange=()=>{const file=textureInput.files[0];textureInput.value='';if(file)loadTexture(kind,file)};
+ optimize.onclick=()=>optimizeTexture(kind);restore.onclick=()=>restoreTexture(kind);remove.onclick=()=>removeTexture(kind);
  for(const [key,name,min,max,step,suffix] of [...environmentRanges,...(kind==='walls'?[['height','Altura mínima',2,20,.5,' m'],['margin','Separación de paredes',1,15,.5,' m']]:[])]){
   const row=elem('div','param'),label=elem('label','',name),output=elem('output','',''),input=document.createElement('input');
   input.id='env_'+kind+'_'+key;label.htmlFor=input.id;output.id=input.id+'Out';input.type='range';input.min=min;input.max=max;input.step=step;label.append(output);row.append(label,input);section.append(row);controls.ranges[key]={input,output,row,suffix};
@@ -178,11 +192,38 @@ for(const [kind,title,choices] of [['floor','Suelo',[['solid','Liso']]],['walls'
  select.addEventListener('change',environmentChanged);
  color.addEventListener('input',environmentChanged);envControls[kind]=controls;$('environmentControls').append(section);
 }
-function environmentChanged(){updateEnvironmentOutputs();readInputs();state.published=false;refresh()}
+function textureURLs(snapshot,urls){const out={};for(const k of textureKinds){const f=snapshot[textureKey(k)];if(f){out[k]=URL.createObjectURL(f);urls.push(out[k]);}}return out}
+function updateTextureControls(){for(const k of textureKinds){const c=envControls[k],x=textures[k],f=files[textureKey(k)];if(!c)continue;c.actions.hidden=!x;c.optimize.disabled=!!x?.busy;c.restore.disabled=!!x?.busy||f===x?.original;c.remove.disabled=false;c.optimizeMode.disabled=!!x?.busy;
+ c.info.textContent=x?.busy?'Procesando textura…':x&&f?x.original.name+' · '+x.width+' × '+x.height+' · '+mb(x.original.size)+(f!==x.original?' → '+mb(f.size)+' ('+x.optimizedWidth+' × '+x.optimizedHeight+')':' · original'):'Sin textura · JPG, PNG o WebP';
+ }}
+function textureChanged(){state.published=false;updateTextureControls();environmentChanged();save()}
+async function decodeTexture(file){try{return await createImageBitmap(file)}catch{const img=new Image(),url=URL.createObjectURL(file);try{img.src=url;await img.decode();return img}finally{URL.revokeObjectURL(url)}}}
+async function loadTexture(kind,file){
+ if(!/\.(png|jpe?g|webp)$/i.test(file.name)||file.size>32*1024*1024)return notify('Selecciona JPG, PNG o WebP de hasta 32 MB.');
+ const c=context(),rev=++textureRevision[kind];let bmp;
+ try{bmp=await decodeTexture(file);if(!isCurrent(c)||rev!==textureRevision[kind])return;
+ if(bmp.width*bmp.height>64e6||Math.max(bmp.width,bmp.height)>8192)throw Error('Máximo 8192 píxeles por lado y 64 megapíxeles.');
+ textures[kind]={original:file,width:bmp.width,height:bmp.height};files[textureKey(kind)]=file;
+ envControls[kind].color.value='#ffffff';if(kind==='walls')envControls[kind].material.value='solid';textureChanged();notify('Textura cargada. Puedes conservarla original u optimizarla.');
+ }catch(e){if(isCurrent(c)&&rev===textureRevision[kind])notify('No se pudo cargar: '+e.message)}finally{bmp?.close?.()}
+}
+async function optimizeTexture(kind){
+ const x=textures[kind];if(!x||x.busy)return;const c=context(),rev=++textureRevision[kind],limit=+envControls[kind].optimizeMode.value;let bmp;
+ x.busy=true;updateTextureControls();
+ try{bmp=await decodeTexture(x.original);const ratio=Math.min(1,limit/Math.max(bmp.width,bmp.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bmp.width*ratio));canvas.height=Math.max(1,Math.round(bmp.height*ratio));const ctx=canvas.getContext('2d');ctx.drawImage(bmp,0,0,canvas.width,canvas.height);
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',limit===4096?.92:limit===2048?.86:.8));if(!blob||blob.type!=='image/webp')throw Error('Este navegador no permite exportar WebP.');
+ if(!isCurrent(c)||rev!==textureRevision[kind])return;
+ if(blob.size>=x.original.size){files[textureKey(kind)]=x.original;notify('El original ya pesa menos; se conserva sin recomprimir.')}else{files[textureKey(kind)]=new File([blob],x.original.name.replace(/\.[^.]+$/,'')+'-optimizada.webp',{type:'image/webp'});x.optimizedWidth=canvas.width;x.optimizedHeight=canvas.height;notify('Textura optimizada: '+mb(x.original.size)+' → '+mb(blob.size)+'.');}
+ x.busy=false;textureChanged();
+ }catch(e){if(isCurrent(c)&&rev===textureRevision[kind]){x.busy=false;updateTextureControls();notify('No se pudo optimizar: '+e.message)}}finally{bmp?.close?.()}
+}
+function restoreTexture(kind){const x=textures[kind];if(!x)return;textureRevision[kind]++;x.busy=false;files[textureKey(kind)]=x.original;textureChanged()}
+function removeTexture(kind){textureRevision[kind]++;delete textures[kind];delete files[textureKey(kind)];textureChanged()}
+function environmentChanged(){updateEnvironmentOutputs();updateTextureControls();readInputs();state.published=false;refresh()}
 function readEnvironment(){return normalizeEnvironment(Object.fromEntries(Object.entries(envControls).map(([kind,c])=>[kind,{material:c.material.value,color:c.color.value,...Object.fromEntries(Object.entries(c.ranges).map(([key,{input}])=>[key,+input.value]))}])))}
 function writeEnvironment(raw){const normalized=normalizeEnvironment(raw);for(const [kind,c] of Object.entries(envControls)){const value=normalized[kind];c.material.value=value.material;c.color.value=value.color;for(const [key,{input}] of Object.entries(c.ranges))input.value=value[key]}updateEnvironmentOutputs()}
-function updateEnvironmentOutputs(){for(const [kind,c] of Object.entries(envControls)){c.colorOutput.value=c.color.value.toUpperCase();const background=kind==='walls'&&c.material.value==='backdrop';for(const [key,{input,output,row,suffix}] of Object.entries(c.ranges)){row.hidden=background;output.value=suffix==='%'?Math.round(+input.value*100)+'%':(+input.value).toFixed(2)+suffix;}}}
-$('resetEnvironment').onclick=()=>{writeEnvironment();readInputs();state.published=false;refresh()};
+function updateEnvironmentOutputs(){for(const [kind,c] of Object.entries(envControls)){c.colorOutput.value=c.color.value.toUpperCase();const background=kind==='walls'&&c.material.value==='backdrop';for(const [key,{input,output,row,suffix}] of Object.entries(c.ranges)){row.hidden=background||(key==='tile'&&!files[textureKey(kind)]);output.value=suffix==='%'?Math.round(+input.value*100)+'%':(+input.value).toFixed(2)+suffix;}}}
+$('resetEnvironment').onclick=()=>{for(const k of textureKinds){textureRevision[k]++;delete textures[k];delete files[textureKey(k)];}updateTextureControls();writeEnvironment();readInputs();state.published=false;refresh()};
 function writeLook(raw){const x=normalizeLook(raw);$('lightMode').value=x.lightMode;for(const [k,,min] of lookControls){const input=$('look_'+k);if(min===undefined)input.checked=x[k];else input.value=x[k]}writeEnvironment(x.environment);updateLookOutputs()}
 function readLook(){return normalizeLook({...Object.fromEntries(lookControls.map(([k,,min])=>[k,min===undefined?$('look_'+k).checked:+$('look_'+k).value])),lightMode:$('lightMode').value,environment:readEnvironment()})}
 function updateLookOutputs(){for(const [k,,min,,,suffix] of lookControls){if(min===undefined)continue;const val=+$('look_'+k).value;const valOut=suffix==='%'?Math.round(val*100)+'%':suffix==='°'?Math.round(val)+'°':val.toFixed(2)+(suffix||'');$('look_'+k+'Out').textContent=valOut}$('look_shadowAmount').disabled=!$('look_shadow').checked;$('look_hdriRotation').disabled=!$('look_hdri').checked}

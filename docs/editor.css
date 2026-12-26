@@ -18,3 +18,5 @@ dialog{border:1px solid var(--line);border-radius:16px;background:#fff;color:var
 .environment-group .param{margin:13px 0}
 .environment-group .param label{font-size:13px}
 .environment-group .field select{margin-bottom:10px}
+
+.texture-box{border-top:1px solid var(--line);padding:10px 0 0;margin:6px 0 12px}.texture-box .upload{margin:0 0 7px}.texture-box .hint{overflow-wrap:anywhere}.texture-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.texture-actions select{grid-column:1/-1;width:100%;padding:7px;border:1px solid var(--line);border-radius:7px;background:white;color:var(--ink);font-size:12px}.texture-actions button{font-size:12px;padding:7px;white-space:normal}.texture-actions .quiet{color:var(--muted)}
