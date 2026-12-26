@@ -49,7 +49,7 @@ def main():
         else:p.error('Supported inputs: gltf/glb/blend')
         baseline=metrics(base); chosen=base;decision='baseline; no optimization'
         candidate=None
-        if not a.skip_visual_opt:
+        if not a.skip_visual_opt and 'EXT_meshopt_compression' not in baseline['extensions']:
             run('node',cli,'webp',base,webp,'--formats','png','--lossless','true','--effort','80')
             if a.visual_profile=='native-position':
                 run('node',ROOT/'scripts/meshopt-native.mjs',webp,optimized,'position')
@@ -61,8 +61,16 @@ def main():
             if candidate['bytes']<baseline['bytes'] and all(candidate[k]==baseline[k] for k in invariant):
                 chosen=optimized;decision='smaller candidate; visual comparison and browser QA required'
             else:decision='baseline retained; candidate not smaller or counts changed'
+        if 'EXT_meshopt_compression' in baseline['extensions']:decision='baseline retained; source already meshopt compressed'
         shutil.copy2(chosen,export/'scene.glb')
-    run(a.blender,'-b','--disable-autoexec','--python-exit-code','1','--python',ROOT/'scripts/build_collision.py','--','--input',source,'--output',export/'collision.glb','--report',qa/'collision-report.json','--ratio',a.collision_ratio)
+    # Blender may not read Meshopt/Draco-compressed geometry. Decode a temporary
+    # geometry-only copy for collision generation, while keeping the source intact.
+    with tempfile.TemporaryDirectory(prefix='factory-collision-') as tmp:
+        collision_input=source
+        if source.suffix.lower()=='.glb' and any(x in metrics(source)['extensions'] for x in ('EXT_meshopt_compression','KHR_draco_mesh_compression')):
+            collision_input=Path(tmp)/'collision-input.glb'
+            run('node',ROOT/'scripts/decode-collision.mjs',source,collision_input)
+        run(a.blender,'-b','--disable-autoexec','--python-exit-code','1','--python',ROOT/'scripts/build_collision.py','--','--input',collision_input,'--output',export/'collision.glb','--report',qa/'collision-report.json','--ratio',a.collision_ratio)
     report={'source':str(source.name),'source_sha256':hashlib.file_digest(source.open('rb'),'sha256').hexdigest(),'visual_input':visual.name,'visual_profile':a.visual_profile,'visual_before':baseline,'visual_candidate':candidate,'visual_after':metrics(export/'scene.glb'),'decision':decision,'collision':metrics(export/'collision.glb'),'elapsed_seconds':round(time.monotonic()-start,2),'publication_allowed':False,'remaining':['check source units','configure scene.json and branded assets','review geometry and materials visually','review collision openings, stairs and camera paths','test target desktop/mobile']}
     (qa/'production-report.json').write_text(json.dumps(report,indent=2)); print(json.dumps(report,indent=2))
 if __name__=='__main__':main()
