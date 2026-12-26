@@ -3,7 +3,7 @@
 La producción sigue en el PANEL 3D local. El Worker solo entrega los recorridos; no ejecuta Blender, no aloja el panel ni recibe credenciales S3.
 
 ## Primer despliegue (Cloudflare Workers & Pages)
-- Crear Worker `inmersia`, importar GitHub `elmaslacra/PANEL-3D`, rama `main`.
+- Crear Worker `panel-3d`, importar GitHub `elmaslacra/PANEL-3D`, rama `main`.
 - Directorio raíz: raíz del repositorio.
 - Build command: `node scripts/build-public.mjs`.
 - Deploy command: `npx wrangler deploy`.
