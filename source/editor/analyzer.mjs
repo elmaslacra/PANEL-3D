@@ -30,7 +30,7 @@ export function inspectModel(doc,{name='Modelo',bytes=0,dependencies=[],collisio
 }
 export function recommend(report,kind,pilot=false){
  const nav=kind==='park'?{precision:45,height:.85,jump:.65,jumpEnabled:true,crouchEnabled:true}:kind==='interior'?{precision:100,height:1.6,jump:.3,jumpEnabled:false,crouchEnabled:true}:{precision:85,height:1.6,jump:.3,jumpEnabled:false,crouchEnabled:true};
- const look=pilot?{exposure:.8,light:1,reflection:3,shadow:false,shadowAmount:.7,ao:0,resolution:1,antialias:true,hdri:true,hdriRotation:0,lightMode:'original'}:{exposure:.9,light:1,reflection:1.5,shadow:false,shadowAmount:.7,ao:0,resolution:1,antialias:true,hdri:true,hdriRotation:0,lightMode:'neutral'};
+ const look=pilot?{exposure:.8,light:1,reflection:3,shadow:false,shadowAmount:.7,ao:0,resolution:1,antialias:true,hdri:true,hdriRotation:0,lightMode:'original'}:{exposure:1,toneMapping:'neutral',light:1,reflection:1.5,shadow:false,shadowAmount:.7,ao:0,resolution:1,antialias:true,hdri:true,hdriRotation:0,lightMode:'neutral'};
  return {profile:pilot?'native':null,nav,look,notes:[
   report?.missing?.length?'Resolver los recursos externos antes de convertir.':'Conservar el modelo de origen y comparar con las referencias.',
   'Mantener los triángulos visuales; simplificar únicamente la colisión.',

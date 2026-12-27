@@ -1,6 +1,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { AdaptiveCollisionWorld, makePlayer, cameraY, resolveMovement, isGrounded, jumpVelocity } from './collision-world.mjs';
@@ -10,6 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { configureLook,normalizeLook } from './look.mjs';
+import {studioGroundProfile,groundGeometryFor} from './studio-ground.mjs';
 import {configureGenericScene} from './project-config.mjs';
 import {normalizeExperience,DirectionInput,walkArea,limitPoint,withinArea,PanoramaMotion,logoLayout} from './experience.mjs';
 import {createAutoFullscreen} from './fullscreen.mjs';
@@ -146,7 +148,7 @@ let renderer;try {renderer=new THREE.WebGLRenderer({antialias:renderQuality.anti
 window.addEventListener('pagehide',()=>{try{renderer.setAnimationLoop(null);if(typeof composer!=='undefined'&&composer){for(const pass of composer.passes)pass.dispose?.();composer.dispose()}renderer.dispose();renderer.forceContextLoss()}catch{}},{once:true});
 renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();reportError(t('contextLost'))});
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = look.toneMapping==='neutral' ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = config.exposure ?? 1;
 
 const initialViewport=readViewerSize(viewer)||{width:Math.max(1,window.innerWidth),height:Math.max(1,window.innerHeight)};
@@ -176,7 +178,14 @@ const scene = new THREE.Scene();
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 
-if(look.hdri&&config.environment)new RGBELoader()
+if(look.hdri&&look.toneMapping==='neutral'&&look.lightMode==='neutral'){
+ const room=new RoomEnvironment();
+ const target=pmrem.fromScene(room,.05);
+ scene.environment=target.texture;
+ scene.environmentRotation.y=THREE.MathUtils.degToRad(look.hdriRotation);
+ room.dispose();pmrem.dispose();
+ window.addEventListener('pagehide',()=>target.dispose(),{once:true});
+}else if(look.hdri&&config.environment)new RGBELoader()
     .load(asset(config.environment), (hdr) => {
 
         const envMap = pmrem
@@ -637,6 +646,8 @@ function isMoving(key,arrow){return keys.has(key)||keys.has(arrow)}
 // 9. ENTORNO DEL ESTUDIO (independiente del modelo y las colisiones).
 // ==========================================
 const floorBaseSize=config.ground.size;
+let floorProfile={grade:config.ground.y,regions:[],minY:config.ground.y};
+let studioFloorSize=floorBaseSize;
 function studioMaterial(settings,side=THREE.FrontSide,textureURL){
  const color=new THREE.Color(settings.color);
  const material=new THREE.MeshPhysicalMaterial({
@@ -657,18 +668,18 @@ function studioMaterial(settings,side=THREE.FrontSide,textureURL){
 function tileGeometry(geometry,width,height,tile){
  const uv=geometry.attributes.uv;uv.setXY(0,0,height/tile);uv.setXY(1,width/tile,height/tile);uv.setXY(2,0,0);uv.setXY(3,width/tile,0);uv.needsUpdate=true;
 }
-const groundGeometry=new THREE.PlaneGeometry(floorBaseSize,floorBaseSize,1,1);
-groundGeometry.rotateX(-Math.PI/2);groundGeometry.translate(0,config.ground.y,0);
+let groundGeometry=groundGeometryFor(floorBaseSize,floorProfile,studio.floor.tile);
 const groundMaterial=studioMaterial(studio.floor,THREE.DoubleSide,config.surfaceTextures?.floor);
 const groundMesh=new THREE.Mesh(groundGeometry,groundMaterial);
 groundMesh.castShadow=false;groundMesh.receiveShadow=false;
+let shadowLayer=null;
 function resizeStudioFloor(size){
- groundMesh.scale.set(size/floorBaseSize,1,size/floorBaseSize);
- if(config.surfaceTextures?.floor)tileGeometry(groundGeometry,size,size,studio.floor.tile);
+ studioFloorSize=size;
+ const old=groundGeometry;groundGeometry=groundGeometryFor(size,floorProfile,studio.floor.tile);
+ groundMesh.geometry=groundGeometry;if(shadowLayer)shadowLayer.geometry=groundGeometry;old.dispose();
 }
-resizeStudioFloor(floorBaseSize);
 if(look.shadow){
- const shadowLayer=new THREE.Mesh(groundGeometry,new THREE.ShadowMaterial({
+ shadowLayer=new THREE.Mesh(groundGeometry,new THREE.ShadowMaterial({
   color:0x000000,opacity:1,depthWrite:false,polygonOffset:true,
   polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.DoubleSide
  }));
@@ -702,6 +713,9 @@ function addStudioWalls(area,bounds){
 // 11. ILUMINACIÓN ORIGINAL
 // ==========================================
 
+// Neutral material preview needs a soft, colorless fill: use it only in the
+// fidelity profile, retaining the existing lighting for ACES publications.
+if(look.toneMapping==='neutral')scene.add(new THREE.HemisphereLight(0xffffff,0xe5e5e5,1.35*look.light));
 const shadowLights=[];
 for (const light of config.lights ?? []) {
     const source = light.type === 'directional'
@@ -793,6 +807,9 @@ loader.load(
         const visualBounds = new THREE.Box3().setFromObject(mesh);
         if(visualBounds.isEmpty())throw Error(t('emptyModel'));
         overviewBounds=visualBounds.clone();
+        floorProfile=studioGroundProfile(mesh,config.ground.y);
+        world.floorProfile=floorProfile;
+        resizeStudioFloor(studioFloorSize);
         status.textContent = t('preparing');
         const physical = (await loader.loadAsync(asset(config.collision))).scene;
         physical.position.fromArray(config.offset);
@@ -806,7 +823,6 @@ loader.load(
         navigationArea=walkArea(visualBounds,experience.walkMargin,config.ground.size);
         addStudioWalls(navigationArea,visualBounds);
         world.fromModel(physical);
-        worldReady=true;
         if(shadowLights.length){const center=visualBounds.getCenter(new THREE.Vector3()),radius=Math.max(2,visualBounds.getSize(new THREE.Vector3()).length()/2);
           for(const l of shadowLights){const direction=l.position.clone().normalize();l.position.copy(center).addScaledVector(direction,radius*2);l.target.position.copy(center);l.shadow.camera.left=-radius;l.shadow.camera.right=radius;l.shadow.camera.top=radius;l.shadow.camera.bottom=-radius;l.shadow.camera.near=.1;l.shadow.camera.far=radius*5;l.shadow.camera.updateProjectionMatrix();l.target.updateMatrixWorld();}
         }
@@ -866,6 +882,7 @@ loader.load(
 
         // Habilitar recorrido
 
+        worldReady=true;
         status.textContent = t('ready');
 
         enter.disabled = false;
@@ -959,7 +976,7 @@ function movePlayer(delta) {
       player.copy(before);verticalSpeed=resolveMovement(world,player,new THREE.Vector3(0,movement.y,0),beforeSpeed,precision,physicalSettings);
       if(!withinArea(player.start.x,player.start.z,navigationArea)){player.copy(before);verticalSpeed=0;}
     }
-    if (player.start.y < config.ground.y - 3 || Math.abs(player.start.x)>config.ground.size/2 || Math.abs(player.start.z)>config.ground.size/2) {
+    if (player.start.y < floorProfile.minY - 3 || Math.abs(player.start.x)>config.ground.size/2 || Math.abs(player.start.z)>config.ground.size/2) {
         crouched=true;eyeHeight=crouchHeight();placePlayer(spawn);
     }
     syncCamera();

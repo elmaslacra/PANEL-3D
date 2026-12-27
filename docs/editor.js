@@ -12,7 +12,7 @@ let deliveryURLs=[];
 const textureKinds=['floor','walls'];const textureKey=k=>k+'Texture';
 let textures={},textureRevision={floor:0,walls:0};
 const jobs=new Map(),publishing=new Set();
-const blankProject=id=>({id,title:'Nuevo proyecto',profile:'native',precision:100,height:1.6,jump:.3,jumpEnabled:false,crouchEnabled:true,logoEnabled:false,placement:{x:50,y:10,size:15},look:{...LOOK_DEFAULTS,lightMode:'neutral',reflection:1.5},spaceType:'general'});
+const blankProject=id=>({id,title:'Nuevo proyecto',profile:'native',precision:100,height:1.6,jump:.3,jumpEnabled:false,crouchEnabled:true,logoEnabled:false,placement:{x:50,y:10,size:15},look:{...LOOK_DEFAULTS,lightMode:'neutral',toneMapping:'neutral',exposure:1,reflection:1.5},spaceType:'general'});
 const readyModel=()=>!!state&&(!!(files.visual&&files.collision));
 const context=()=>({id:state.id,epoch:selectionEpoch});
 const isCurrent=c=>!switching&&c.id===state?.id&&c.epoch===selectionEpoch;
@@ -269,10 +269,10 @@ function readEnvironment(){return normalizeEnvironment(Object.fromEntries(Object
 function writeEnvironment(raw){const normalized=normalizeEnvironment(raw);for(const [kind,c] of Object.entries(envControls)){const value=normalized[kind];c.material.value=value.material;c.color.value=value.color;for(const [key,{input}] of Object.entries(c.ranges))input.value=value[key]}updateEnvironmentOutputs()}
 function updateEnvironmentOutputs(){for(const [kind,c] of Object.entries(envControls)){c.colorOutput.value=c.color.value.toUpperCase();const background=kind==='walls'&&c.material.value==='backdrop';for(const [key,{input,output,row,suffix}] of Object.entries(c.ranges)){row.hidden=background||(key==='tile'&&!files[textureKey(kind)]);output.value=suffix==='%'?Math.round(+input.value*100)+'%':(+input.value).toFixed(2)+suffix;}}}
 $('resetEnvironment').onclick=()=>{for(const k of textureKinds){textureRevision[k]++;delete textures[k];delete files[textureKey(k)];}updateTextureControls();writeEnvironment();readInputs();state.published=false;refresh()};
-function writeLook(raw){const x=normalizeLook(raw);$('lightMode').value=x.lightMode;for(const [k,,min] of lookControls){const input=$('look_'+k);if(min===undefined)input.checked=x[k];else input.value=x[k]}writeEnvironment(x.environment);updateLookOutputs()}
-function readLook(){return normalizeLook({...Object.fromEntries(lookControls.map(([k,,min])=>[k,min===undefined?$('look_'+k).checked:+$('look_'+k).value])),lightMode:$('lightMode').value,environment:readEnvironment()})}
+function writeLook(raw){const x=normalizeLook(raw);$('lightMode').value=x.lightMode;$('toneMapping').value=x.toneMapping;for(const [k,,min] of lookControls){const input=$('look_'+k);if(min===undefined)input.checked=x[k];else input.value=x[k]}writeEnvironment(x.environment);updateLookOutputs()}
+function readLook(){return normalizeLook({...Object.fromEntries(lookControls.map(([k,,min])=>[k,min===undefined?$('look_'+k).checked:+$('look_'+k).value])),lightMode:$('lightMode').value,toneMapping:$('toneMapping').value,environment:readEnvironment()})}
 function updateLookOutputs(){for(const [k,,min,,,suffix] of lookControls){if(min===undefined)continue;const val=+$('look_'+k).value;const valOut=suffix==='%'?Math.round(val*100)+'%':suffix==='°'?Math.round(val)+'°':val.toFixed(2)+(suffix||'');$('look_'+k+'Out').textContent=valOut}$('look_shadowAmount').disabled=!$('look_shadow').checked;$('look_hdriRotation').disabled=!$('look_hdri').checked}
-$('lightMode').onchange=()=>{readInputs();state.published=false;refresh()};
+$('toneMapping').onchange=$('lightMode').onchange=()=>{readInputs();state.published=false;refresh()};
 $('resetLook').onclick=()=>{writeLook({...blankProject(state.id).look,environment:state.look.environment});readInputs();state.published=false;refresh()};
 function setTab(name){for(const btn of document.querySelectorAll('.tab')){const active=btn.dataset.tab===name;btn.classList.toggle('active',active);btn.setAttribute('aria-selected',String(active));$(btn.dataset.tab).hidden=!active}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {floorAt} from './studio-ground.mjs';
 import {Octree} from 'three/addons/math/Octree.js';
 import {Capsule} from 'three/addons/math/Capsule.js';
 
@@ -79,7 +80,7 @@ export class AdaptiveCollisionWorld extends Octree {
       if(hit&&Number.isFinite(hit.depth)&&hit.depth>0)probe.translate(hit.normal.multiplyScalar(hit.depth));
     }
     const minY=Math.min(probe.start.y,probe.end.y)-probe.radius;
-    const floorDist=this.floorY-minY;
+    const floorDist=floorAt(this.floorProfile,probe.start.x,probe.start.z,this.floorY)-minY;
     if(floorDist>0 && Math.abs(probe.start.x)<=this.floorSize/2 && Math.abs(probe.start.z)<=this.floorSize/2)probe.translate(new THREE.Vector3(0,floorDist,0));
     const delta=probe.getCenter(new THREE.Vector3()).sub(start),depth=delta.length();
     return depth>1e-7?{normal:delta.normalize(),depth}:false;
@@ -95,10 +96,12 @@ export class AdaptiveCollisionWorld extends Octree {
       if(!hit||distance<hit.distance)hit={distance,position:point.clone(),triangle:t};
     }
     if(ray.direction.y<0){
-      const t=(this.floorY-ray.origin.y)/ray.direction.y;
-      if(t>0&&(!hit||t<hit.distance)){
+      const levels=[...new Set([this.floorY,...(this.floorProfile?.regions??[]).map(r=>r.y)])];
+      for(const y of levels){
+        const t=(y-ray.origin.y)/ray.direction.y;
+        if(t<=0||(hit&&t>=hit.distance))continue;
         const p=ray.at(t,new THREE.Vector3());
-        if(Math.abs(p.x)<=this.floorSize/2&&Math.abs(p.z)<=this.floorSize/2)return {distance:t,position:p};
+        if(Math.abs(p.x)<=this.floorSize/2&&Math.abs(p.z)<=this.floorSize/2&&Math.abs(floorAt(this.floorProfile,p.x,p.z,this.floorY)-y)<1e-6)hit={distance:t,position:p};
       }
     }return hit;
   }
