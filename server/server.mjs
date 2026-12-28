@@ -49,9 +49,9 @@ async function cloudAsset(res,meta,share,role){
  const length=response.headers.get('content-length');if(length)headers['Content-Length']=length;
  res.writeHead(200,headers);await pipeline(Readable.fromWeb(response.body),res);
 }
-const loginPage=(invalid=false)=>`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acceso privado · Fábrica 3D</title><style>
+const loginPage=(invalid=false)=>`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acceso privado · INMERSIA</title><style>
 :root{font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202522;background:#f6f7f5}*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px}.card{width:min(100%,386px);background:#fff;border:1px solid #e1e5e0;border-radius:16px;padding:32px;box-shadow:0 12px 40px #2025220a}.brand{display:grid;justify-items:center;text-align:center;margin-bottom:26px}.mark{width:46px;height:46px;border:1px solid #dfe3dd;background:#f2f4f1;border-radius:10px;display:grid;place-items:center;font-size:23px;font-weight:800;letter-spacing:-2px;color:#303830}.brand h1{font-size:23px;letter-spacing:-.7px;line-height:1.2;margin:13px 0 3px}.brand p{margin:0;color:#6b756e;font-size:13px}label{display:block;color:#546058;font-size:13px;font-weight:600}input{width:100%;margin:7px 0 17px;border:1px solid #dfe3dd;border-radius:8px;padding:12px 13px;background:#fff;color:#202522;font:inherit}input:focus{outline:2px solid #aeb9af;outline-offset:1px}button{width:100%;border:1px solid #dce1dc;background:#eff2ef;color:#202522;font:inherit;font-weight:650;padding:11px 14px;border-radius:8px;cursor:pointer}button:hover{background:#e5eae5}.error{font-size:13px;color:#a23a3a;margin:0 0 12px;text-align:center}
-</style></head><body><form class="card" method="post" action="/login"><div class="brand"><div class="mark" aria-hidden="true">F3</div><h1>Fábrica 3D</h1><p>Estudio privado</p></div>${invalid?'<p role="alert" class="error">La clave no es correcta. Inténtalo otra vez.</p>':''}<label for="token">Clave privada</label><input id="token" type="password" name="token" autocomplete="current-password" placeholder="Introduce tu clave" required autofocus><button type="submit">Entrar</button></form></body></html>`;
+</style></head><body><form class="card" method="post" action="/login"><div class="brand"><h1>INMERSIA</h1><p>Estudio privado</p></div>${invalid?'<p role="alert" class="error">La clave no es correcta. Inténtalo otra vez.</p>':''}<label for="token">Clave privada</label><input id="token" type="password" name="token" autocomplete="current-password" placeholder="Introduce tu clave" required autofocus><button type="submit">Entrar</button></form></body></html>`;
 let converting=false,inspecting=false;
 const server=http.createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost'),p=decodeURIComponent(u.pathname);const method=req.method;
@@ -96,5 +96,5 @@ const server=http.createServer(async(req,res)=>{try{
  if(method==='GET'){const target=path.resolve(dist,p==='/'?'index.html':p.slice(1));if(!target.startsWith(dist+path.sep))return fail(res,'No autorizado',403);return file(res,target)}
  return fail(res,'No encontrado',404)
 }catch(e){if(!res.headersSent)fail(res,e.message||'Error',[400,404,409,503].includes(e.status)?e.status:500);else res.end()}});
-server.listen(port,host,()=>console.log('Fábrica 3D: http://'+host+':'+port));
+server.listen(port,host,()=>console.log('INMERSIA: http://'+host+':'+port));
 
