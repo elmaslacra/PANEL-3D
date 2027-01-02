@@ -1,3 +1,4 @@
+import {presetTitle,studioPresets} from './park-preset.mjs';
 import {LOOK_DEFAULTS,normalizeLook,normalizeEnvironment} from './look.mjs';
 import {readModel,inspectModel,recommend} from './analyzer.mjs';
 import {normalizeExperience,EXPERIENCE_DEFAULTS} from './experience.mjs';
@@ -367,13 +368,13 @@ const main=document.querySelector('main');
 const rootAPI='/api/studio/';
 const privateFields=['company','recipient','publicName','phone','whatsapp','web','email'];
 const basePresets=[
- ['Vivienda',1.65,90,'interior'],['Parque infantil',.85,45,'park'],
+ ['Vivienda',1.65,90,'interior'],
  ['Gimnasio',1.65,75,'interior'],['Interiorismo',1.6,90,'interior'],
  ['Comercio',1.65,85,'interior'],['Construcción modular',1.65,95,'general'],
  ['General',1.6,100,'general']
 ].map(([title,height,precision,spaceType])=>({title,settings:{
- height,precision,spaceType,clickWalk:spaceType==='interior',jumpEnabled:spaceType==='park',
- jump:spaceType==='park' ? .65 : .3,crouchEnabled:spaceType==='park'||title==='General',
+ height,precision,spaceType,clickWalk:spaceType==='interior',jumpEnabled:false,
+ jump:.3,crouchEnabled:title==='General',
  look:normalizeLook(blankProject('').look),experience:normalizeExperience({})
 }}));
 let presets=basePresets,chosen=presets[0],clients=[],defaults,archive,busy=false;
@@ -429,6 +430,7 @@ async function openDraft(row,copy){
  await startBlank();
  archive=copy?null:{id:data.id,updated:data.updated};
  Object.assign(state,data.draft,{id:state.id,published:false});
+ if(state.preset)state.preset.title=presetTitle(state.preset.title);
  if(copy)state.title=(state.title.slice(0,70)+' · copia');
  sourceFile=assets.source;referenceFiles=refs;textures=data.materials;
  for(const k of textureKinds)if(textures[k])Object.assign(textures[k],{original:assets[k+'Original'],busy:false});
@@ -484,7 +486,7 @@ async function library(){
  if(server){
   const [customers,templates]=await Promise.all([list('clients'),list('templates')]);
   clients=customers;defaults=templates.find(t=>t.preferences);
-  presets=[...basePresets,...templates.filter(t=>t.settings)];
+  presets=await studioPresets(basePresets,templates,(row,old)=>put('templates',row,old));
  }
  $('clientNames').replaceChildren(...clients.map(c=>new Option(c.title,c.title)));
  $('defaultLang').value=defaults?.language||'es';
@@ -497,7 +499,7 @@ async function page(name){
   const box=$('savedProjects');box.textContent='Cargando…';
   const rows=server?await list('projects'):[];
   box.textContent=rows.length?'':'Todavía no hay proyectos guardados.';
-  for(const row of rows)line(box,row.title,[row.client,row.template,new Date(row.updated).toLocaleString('es-ES')].filter(Boolean).join(' · '),
+  for(const row of rows)line(box,row.title,[row.client,presetTitle(row.template),new Date(row.updated).toLocaleString('es-ES')].filter(Boolean).join(' · '),
    action('Abrir',()=>perform(()=>openDraft(row,false))),action('Duplicar',()=>perform(()=>openDraft(row,true))));
  }
  if(name==='clientes'){
@@ -535,7 +537,7 @@ $('saveClient').onclick=()=>perform(async()=>{
  await put('clients',{title:fields.company,fields},old);await library();notify('Ficha guardada. En cada proyecto debes activar el contacto público.');
 });
 $('savePreset').onclick=()=>perform(async()=>{
- const title=prompt('Nombre de la nueva plantilla de visualización y movimiento')?.trim().slice(0,60);
+ const title=presetTitle(prompt('Nombre de la nueva plantilla de visualización y movimiento')?.trim().slice(0,60));
  if(!title)return;
  if(presets.some(p=>p.title.toLowerCase()===title.toLowerCase()))return notify('Ya existe una plantilla con ese nombre.');
  readInputs();
