@@ -1,21 +1,50 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>INMERSIA · Estudio privado</title><link rel="stylesheet" href="./editor.css?v=15"></head>
-<body>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>INMERSIA · Estudio privado</title><link rel="stylesheet" href="./editor.css?v=16"></head>
+<body class="at-home">
 <header class="top">
-  <div class="brand"><div><strong>INMERSIA</strong><small>Estudio privado</small></div></div>
-  <div class="top-actions"><button id="managePublications" class="secondary" hidden>Publicaciones</button><button id="save" class="secondary">Guardar ajustes</button><button id="publish" class="primary">Preparar entrega</button></div>
+  <div class="brand"><div><strong>INMERSIA</strong><small id="breadcrumb">Estudio privado</small></div></div>
+  <div class="top-actions"><button id="managePublications" class="secondary" hidden>Publicaciones</button><button id="save" class="secondary">Guardar</button><button id="publish" class="primary">Preparar entrega</button></div>
 </header>
 <div id="notice" role="status" hidden></div>
-<main>
+<div id="home">
+  <nav class="rail" aria-label="Estudio privado">
+    <button data-page="inicio" class="selected">Inicio</button>
+    <button data-page="proyectos">Proyectos</button>
+    <button data-page="clientes">Clientes</button>
+    <button data-page="plantillas">Plantillas</button>
+    <button id="publicationsHome">Publicaciones</button>
+    <button data-page="configuracion">Configuración</button>
+  </nav>
+  <div class="home-work">
+    <section id="inicio">
+      <h1>Nuevo proyecto</h1><p>Elige cómo vas a empezar.</p>
+      <div class="two">
+        <article class="choice"><h2>Visualización 3D <span aria-hidden="true">✓</span></h2><p>Ya tengo el modelo del cliente.</p><b>Seleccionado</b></article>
+        <article class="choice later"><h2>Modelado 3D</h2><p>Crear desde planos y referencias.</p><b>Fase 2 · Próximamente</b></article>
+      </div>
+      <form class="sheet" id="createProject">
+        <div class="two">
+          <label class="field">Cliente<input list="clientNames" id="clientName" autocomplete="off" maxlength="80" placeholder="Nombre o empresa"></label>
+          <datalist id="clientNames"></datalist>
+          <label class="field">Nombre del proyecto<input id="newTitle" maxlength="80" autocomplete="off" placeholder="Nuevo proyecto"></label>
+        </div>
+        <h3>Plantilla del proyecto</h3><div id="presets"></div>
+        <div class="section-head"><p class="hint" id="presetHint"></p><button id="start" class="primary">Abrir editor</button></div>
+      </form>
+    </section>
+    <section id="proyectos" hidden><div class="section-head"><h1>Proyectos</h1><button id="createNew" class="primary">Nuevo proyecto</button></div><p>Borradores guardados en este ordenador.</p><div id="savedProjects"></div></section>
+    <section id="clientes" hidden><h1>Clientes</h1><p>Reutiliza la ficha comercial. Tú eliges si se muestra al visitante.</p><div id="clientList"></div></section>
+    <section id="plantillas" hidden><h1>Plantillas</h1><p>Estos valores se aplican al abrir un proyecto nuevo. Los anteriores conservan sus ajustes.</p><div id="templateList"></div></section>
+    <section id="configuracion" hidden><h1>Configuración</h1><div class="sheet"><h2>Estudio privado</h2><p id="serverInfo"></p><p>Los borradores y sus archivos se guardan en la carpeta local de datos, dentro de studio. Conserva una copia de seguridad.</p><label class="field">Idioma inicial del visor<select id="defaultLang"></select></label><button id="saveDefaults">Guardar preferencia</button></div></section>
+  </div>
+</div>
+<main hidden>
 <aside class="left">
-  <div class="section-head"><h2>Proyectos</h2><button id="new" title="Nuevo proyecto" aria-label="Nuevo proyecto" class="icon-button">+</button></div>
-  <div id="projects"></div>
 
-  <div class="drop source-drop"><h2>Archivo de origen</h2><span id="sourceName" aria-live="polite">Sin archivo seleccionado</span><div class="source-actions"><label class="upload" id="sourceLabel">Subir archivo<input id="sourceFile" aria-label="Subir archivo de origen" type="file" accept=".blend,.glb"></label><button id="advancedToggle" class="quiet" aria-expanded="false" aria-controls="advanced">Opciones avanzadas</button></div><small id="converterHelp"></small><button id="convert" class="secondary" disabled>Procesar modelo</button><small id="convertStatus" role="status"></small><div id="advanced" hidden><p class="hint">Importación manual de archivos ya preparados. No es necesaria si procesas el origen.</p><label class="upload">Importar GLB visual<input id="visual" type="file" accept=".glb"></label><label class="upload">Importar GLB de colisión<input id="collision" type="file" accept=".glb"></label></div></div>
-  <div class="asset-results"><strong>Archivos del recorrido</strong><small>Visual <span id="visualFile">Pendiente</span></small><small>Colisión <span id="collisionFile">Pendiente</span></small></div>
-  <button id="analyze" class="analysis-button">Analizar proyecto</button>
-  <button id="intake" class="text-button">Guía de archivos del cliente</button>
-</aside>
+
+  <button class="quiet" id="backHome">← Inicio</button><h3>Visualización 3D</h3>  <div class="tabs" role="tablist" aria-label="Configuración"><button class="tab" role="tab" data-tab="filesPanel">Archivos</button><button class="tab active" role="tab" aria-selected="true" data-tab="visualPanel">Visual</button><button class="tab" role="tab" aria-selected="false" data-tab="navPanel">Movimiento</button><button class="tab" role="tab" aria-selected="false" data-tab="environmentPanel">Entorno</button><button class="tab" role="tab" data-tab="actionsPanel">Interacciones</button><button class="tab" role="tab" data-tab="brandPanel">Marca y contacto</button></div>
+
+  <div class="side-info"><small>Plantilla</small><strong id="activePreset"></strong><small>Cliente</small><strong id="activeClient"></strong></div></aside>
 <section class="workspace">
   <div class="work-head"><h1 id="projectTitle">Proyecto 3D</h1><button id="apply" class="primary">Aplicar y previsualizar</button></div>
   <div class="monitor"><div class="stage-head"><span id="previewProfile">Vista del cliente · sin cargar</span><span id="stageState" role="status" aria-live="polite">Sin modelo cargado</span></div>
@@ -36,16 +65,26 @@
       <span>Aplica los ajustes para ver el recorrido.</span>
     </div>
   </div><div id="placement" hidden><div class="grid-lines"></div><div class="logo-target" id="logoTarget"><img id="logoPreview" alt="Logo del cliente"></div><span class="drag-help">Arrastra el logo dentro de la pantalla</span></div></div>
-  <div class="stage-foot"><span>Primera persona &nbsp; <kbd>WASD</kbd> <kbd>Espacio</kbd> <kbd>C</kbd></span><div class="inline-actions"><button id="compareRef" class="quiet" hidden>Referencias</button><button id="logoEdit" class="quiet">Posicionar logo</button></div></div></div>
+  <div class="stage-foot"><span>Primera persona &nbsp; <kbd>WASD</kbd> <kbd id="jumpKey">Espacio</kbd> <kbd id="crouchKey">C</kbd></span><div class="inline-actions"><button id="compareRef" class="quiet" hidden>Referencias</button><button id="logoEdit" class="quiet">Posicionar logo</button></div></div></div>
   <div class="summary" aria-label="Resumen del recorrido"><div><small>Modelo visual</small><strong id="visualSize">—</strong><small id="loadedVisual">Todavía no cargado</small></div><div><small>Colisiones</small><strong id="physicsSize">—</strong><small id="fpsStatus">FPS: sin medir</small></div><div><small>Entrega</small><strong id="deliveryState">Borrador</strong></div></div>
   <section id="referenceShelf" class="reference-shelf" hidden><div class="section-head"><h2>Referencias del cliente</h2><button id="hideRefs" class="quiet">Ocultar</button></div><div id="shelfImages" class="reference-grid"></div><p class="hint">Compara las referencias con el visor desde una perspectiva equivalente. No se calcula una coincidencia visual automática.</p></section>
   <p class="hint" id="projectHint"></p>
 </section>
 <aside class="right">
-  <h2>Configuración</h2><label class="field">Nombre del proyecto<input id="title" maxlength="80"></label>
-  <label class="field">Descripción del proyecto<textarea id="description" rows="2" maxlength="360" placeholder="Describe brevemente el espacio…"></textarea><small class="hint">Se muestra en la bienvenida del recorrido.</small></label>
-  <label class="field delivery-language-field">Idioma de entrega<select id="language"><option value="es">Español</option><option value="en">English · Inglés</option><option value="fr">Français · Francés</option><option value="pt">Português · Portugués</option><option value="ca">Català · Catalán</option></select><small class="hint">Escribe la descripción en el idioma elegido.</small></label>
-  <div class="tabs" role="tablist" aria-label="Configuración"><button class="tab active" role="tab" aria-selected="true" data-tab="visualPanel">Visual</button><button class="tab" role="tab" aria-selected="false" data-tab="navPanel">Movimiento</button><button class="tab" role="tab" aria-selected="false" data-tab="environmentPanel">Entorno</button><button class="tab" role="tab" aria-selected="false" data-tab="brandPanel">Marca</button></div>
+  <h2 id="tabHeading">Archivos</h2><section id="filesPanel" role="tabpanel">  <div class="drop source-drop"><h2>Archivo de origen</h2><span id="sourceName" aria-live="polite">Sin archivo seleccionado</span><div class="source-actions"><label class="upload" id="sourceLabel">Subir archivo<input id="sourceFile" aria-label="Subir archivo de origen" type="file" accept=".blend,.glb"></label><button id="advancedToggle" class="quiet" aria-expanded="false" aria-controls="advanced">Opciones avanzadas</button></div><small id="converterHelp"></small><button id="convert" class="secondary" disabled>Procesar modelo</button><small id="convertStatus" role="status"></small><div id="advanced" hidden><p class="hint">Importación manual de archivos ya preparados. No es necesaria si procesas el origen.</p><label class="upload">Importar GLB visual<input id="visual" type="file" accept=".glb"></label><label class="upload">Importar GLB de colisión<input id="collision" type="file" accept=".glb"></label></div></div>
+  <div class="asset-results"><strong>Archivos del recorrido</strong><small>Visual <span id="visualFile">Pendiente</span></small><small>Colisión <span id="collisionFile">Pendiente</span></small></div>
+  <button id="analyze" class="analysis-button">Analizar proyecto</button>
+  <button id="intake" class="text-button">Guía de archivos del cliente</button>
+</section>
+  <section id="actionsPanel" role="tabpanel" hidden>
+    <h3>Vista panorámica</h3>
+    <label class="toggle"><span>Giro automático en reposo</span><input id="pauseOrbit" type="checkbox"></label>
+    <p class="hint">Puedes arrastrar para explorar la panorámica aunque desactives el giro.</p>
+    <h3>Recorrido interactivo</h3>
+    <label class="toggle"><span>Desplazarse con un clic</span><input id="clickWalk" type="checkbox"></label>
+    <p class="hint">Apunta al suelo y pulsa para avanzar en línea recta. Las flechas o WASD interrumpen el movimiento.</p>
+    <p class="hint">El salto y la postura se ajustan en Movimiento.</p>
+  </section>
   <section id="visualPanel" role="tabpanel">
     <h3>Calidad del modelo</h3>
     <p id="profileHint" class="hint" hidden></p><div id="profiles" hidden><label><input type="radio" name="profile" value="native" checked>GLB visual</label></div>
@@ -60,7 +99,7 @@
     <p class="hint">Los reflejos son ambientales. Para verlos, activa HDRI en Visual. Los cambios se muestran al aplicar la previsualización.</p>
   </section>
   <section id="navPanel" role="tabpanel" hidden>
-    <h3>Navegación</h3>
+    <h3>Posición inicial</h3><button id="setEntry">Elegir punto de entrada</button><p class="hint" id="entryHint"></p><button class="quiet" id="autoEntry">Usar posición automática</button>
     <div class="param"><label for="precision">Precisión de colisiones <output id="precisionOut"></output></label><input id="precision" type="range" min="0" max="100" step="5"><div class="scale"><span>Flexible</span><span>Exacta</span></div></div>
     <div class="param"><label for="height">Altura de cámara <output id="heightOut"></output></label><input id="height" type="range" min=".6" max="1.9" step=".05"></div>
     <label class="toggle"><span>Permitir saltar</span><input id="jumpEnabled" type="checkbox"></label>
@@ -68,10 +107,27 @@
     <label class="toggle"><span>Permitir agacharse</span><input id="crouchEnabled" type="checkbox"></label>
     <div class="section-head subsection"><h3>Experiencia del recorrido</h3></div>
     <div class="param"><label for="walkMargin">Margen alrededor del modelo <output id="walkMarginOut"></output></label><input id="walkMargin" type="range" min="1" max="15" step=".5"><p class="hint">Limita la distancia que puede recorrer el visitante fuera del modelo, sin barreras visibles.</p></div>
-    <label class="toggle"><span>Movimiento automático de la vista panorámica</span><input id="pauseOrbit" type="checkbox"></label>
-    <p class="hint">La vista panorámica siempre se puede explorar arrastrando; este ajuste controla solo su movimiento automático. En móviles y tablets los recorridos requieren orientación horizontal. Los ordenadores funcionan con normalidad.</p>
   </section>
-  <section id="brandPanel" role="tabpanel" hidden>
+  <section id="brandPanel" role="tabpanel" hidden><label class="field">Nombre del proyecto<input id="title" maxlength="80"></label>
+  <label class="field">Descripción del proyecto<textarea id="description" rows="2" maxlength="360" placeholder="Describe brevemente el espacio…"></textarea><small class="hint">Se muestra en la bienvenida del recorrido.</small></label>
+  <label class="field delivery-language-field">Idioma de entrega<select id="language"><option value="es">Español</option><option value="en">English · Inglés</option><option value="fr">Français · Francés</option><option value="pt">Português · Portugués</option><option value="ca">Català · Catalán</option></select><small class="hint">Escribe la descripción en el idioma elegido.</small></label>
+
+    <h3>Ficha comercial</h3>
+    <label class="field">Cliente<input id="company" maxlength="80"></label>
+    <label class="field">Correo de entrega · privado<input type="email" id="recipient" maxlength="160"></label>
+    <label class="toggle"><span>Mostrar contacto público</span><input type="checkbox" id="showContact"></label>
+    <div id="publicFields"><p id="publicNote" class="hint"></p>
+      <label class="field">Nombre público<input id="publicName" maxlength="80"></label>
+      <label class="field">Teléfono<input type="tel" id="phone" maxlength="28"></label>
+      <label class="field">WhatsApp con prefijo internacional<input type="tel" id="whatsapp" maxlength="28"></label>
+      <label class="field">Correo público<input type="email" id="email" maxlength="160"></label>
+      <label class="field">Web · HTTPS<input type="url" id="web" maxlength="200" placeholder="https://"></label>
+    </div>
+    <button id="saveClient">Guardar ficha de cliente</button>
+    <h3>Vista previa en redes</h3><p class="hint">Se usarán el nombre y la descripción del proyecto. Puedes añadir una portada para redes y para el correo.</p>
+    <label class="upload">Elegir portada<input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <button class="quiet" id="clearCover">Quitar portada</button><img id="coverPreview" hidden alt="Portada">
+
     <h3>Logotipo del cliente</h3><div class="logo-field"><img id="logoThumb" alt="Logotipo" hidden><span id="logoPlaceholder" class="hint">Sin logo</span><label class="upload">Cambiar logo<input id="logo" type="file" accept="image/png,image/jpeg,image/webp"></label></div>
     <label class="toggle"><span>Mostrar logo</span><input id="logoEnabled" type="checkbox"></label>
     <div class="param"><label for="size">Tamaño del logo (ordenador) <output id="sizeOut"></output></label><input id="size" type="range" min="6" max="35" step="1"></div>
@@ -79,7 +135,7 @@
     <div class="positions" aria-label="Posición del logo"><button data-pos="10,10">↖</button><button data-pos="50,10">↑</button><button data-pos="90,10">↗</button><button data-pos="10,50">←</button><button data-pos="50,50">·</button><button data-pos="90,50">→</button><button data-pos="10,90">↙</button><button data-pos="50,90">↓</button><button data-pos="90,90">↘</button></div>
     <button id="editLogo2" class="secondary full">Arrastrar libremente</button>
   </section>
-</aside>
+<div id="presetActions"><p id="presetInfo" class="hint"></p><button id="resetPreset">Restablecer plantilla</button><button id="savePreset">Guardar como plantilla</button></div></aside>
 </main>
 <dialog id="analysisDialog" class="wide-dialog"><div class="dialog-head"><div><h2>Análisis del proyecto</h2><p class="hint" id="analysisSource">Selecciona un archivo para inspeccionar.</p></div><button id="closeAnalysis" class="icon-button" aria-label="Cerrar análisis">×</button></div>
   <div class="analysis-inputs"><label class="field">Origen del análisis<select id="analysisTarget"><option value="source">Origen / archivo de recepción</option><option value="selected">GLB visual seleccionado</option><option value="collision">Modelo de colisión</option></select></label><label class="field">Tipo de espacio<select id="spaceType"><option value="park">Parque infantil</option><option value="interior">Interior / vivienda</option><option value="general">Otro espacio</option></select></label></div>
@@ -99,7 +155,7 @@
   <div class="dialog-actions"><button id="confirmPublication" class="primary">Publicar</button><button id="cancelPublication" class="secondary">Cancelar</button></div>
 </dialog>
 <dialog id="publicationsDialog" class="wide-dialog"><div class="dialog-head"><h2>Publicaciones de Inmersia</h2><button id="closePublications" class="icon-button" aria-label="Cerrar">×</button></div><button id="refreshPublications" class="secondary">Actualizar lista</button><div id="publishedList" aria-live="polite"></div></dialog>
-<dialog id="delivery"><h2>Entrega del recorrido</h2><p id="deliveryMessage"></p><input id="link" readonly><div class="dialog-actions"><button id="copyLink" class="primary">Copiar enlace</button><button id="openLink" class="secondary">Abrir recorrido</button><button id="closeDialog" class="secondary">Cerrar</button></div><p id="deliveryNote" class="hint"></p></dialog>
-<script type="module" src="./editor.js?v=13"></script>
+<dialog id="delivery"><h2>Entrega del recorrido</h2><p id="deliveryMessage"></p><input id="link" readonly><div class="dialog-actions"><button id="copyLink" class="primary">Copiar enlace</button><button id="openLink" class="secondary">Abrir recorrido</button><button id="closeDialog" class="secondary">Cerrar</button></div><p id="deliveryNote" class="hint"></p><div id="resources"></div></dialog>
+<script type="module" src="./editor.js?v=14"></script>
 </body></html>
 

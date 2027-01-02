@@ -1,3 +1,4 @@
+import {studioOptions,mountContact} from './studio.mjs';
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -66,7 +67,7 @@ catch(error){reportError(error.message);throw error;}
 if(malformedLink&&!params.has('published')){reportError(t('brokenLink'));throw Error(t('brokenLink'));}
 if(!params.has('published') && incoming){
  try{
-  const patch=incoming;
+  const patch=incoming;config.studio=patch.studio;
   const num=(v,d,min,max)=>Number.isFinite(+v)?Math.min(max,Math.max(min,+v)):d;
   config.player.eyeHeight=num(patch.height,config.player.eyeHeight,.6,1.9);
   config.player.jumpHeight=patch.jumpEnabled===false?0:num(patch.jump,config.player.jumpHeight,0,1.0);
@@ -342,6 +343,7 @@ enter.addEventListener('click', () => {
 });
 
 function showPanel() {
+    destination=null;press=null;
     requestingLock=false;
     touchActive = false;
     panorama.reset();
@@ -407,6 +409,42 @@ window.addEventListener('pagehide',clearTouch);
 document.addEventListener('contextmenu',event=>{if(pad.contains(event.target)||touchActive)event.preventDefault()});
 
 const canvas = renderer.domElement;
+const tourFeatures=studioOptions(config.studio);
+mountContact(tourFeatures.contact,language);
+// Pick a destination only on an intentional tap in first person. Keep normal physics.
+let destination=null,press=null,walkDeadline=0;
+if(tourFeatures.clickWalk){
+ canvas.addEventListener('pointerdown',e=>{
+  if(e.button===0&&e.isPrimary&&panel.hidden&&!orientation.blocked)
+   press={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()};
+ });
+ canvas.addEventListener('pointermove',e=>{
+  if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>7)press=null;
+ });
+ canvas.addEventListener('pointercancel',()=>{press=null});
+ canvas.addEventListener('pointerup',e=>{
+  if(press?.id!==e.pointerId)return;
+  const start=press;press=null;
+  if(!panel.hidden||orientation.blocked||!worldReady||performance.now()-start.time>450)return;
+  const box=canvas.getBoundingClientRect(),raycaster=new THREE.Raycaster();
+  const point=controls.isLocked?new THREE.Vector2():new THREE.Vector2(
+   2*(e.clientX-box.left)/box.width-1,1-2*(e.clientY-box.top)/box.height);
+  raycaster.setFromCamera(point,camera);
+  const hit=world.rayIntersect(raycaster.ray);
+  destination=null;
+  if(!hit||raycaster.ray.direction.y>=0||!withinArea(hit.position.x,hit.position.z,navigationArea))return;
+  if(hit.triangle&&Math.abs(hit.triangle.getNormal(new THREE.Vector3()).y)<.65)return;
+  destination=hit.position;
+  walkDeadline=performance.now()+Math.min(15000,1000*hit.distance/walkSpeed+500);
+ });
+}
+if(previewId&&window.parent!==window)window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='read-entry'||e.data.id!==previewId)return;
+ const entry=worldReady&&!crouched&&panel.classList.contains('is-paused')&&isGrounded(world,player)
+  ?{position:feetPosition().toArray(),direction:camera.getWorldDirection(new THREE.Vector3()).toArray()}:null;
+ window.parent.postMessage({type:'entry',id:previewId,entry},location.origin);
+});
+
 // The canvas owns its pinch interaction in PanoramaMotion, not the browser.
 guardPointerSurface(canvas);
 for(const eventName of ['gesturestart','gesturechange','gestureend']){
@@ -844,7 +882,9 @@ loader.load(
             new THREE.Vector3()
         );
 
+        const preferred=tourFeatures.entry?new THREE.Vector3(...tourFeatures.entry.position):null;
         const candidates = [
+            ...(preferred?[preferred]:[]),
             ...config.spawnCandidates.map(p => new THREE.Vector3(...p)),
             new THREE.Vector3(
                 center.x, config.ground.y, bounds.max.z + 2
@@ -864,7 +904,9 @@ loader.load(
 
             placePlayer(point);
 
+            if (point===preferred&&!isGrounded(world,player))continue;
             if (!world.capsuleIntersect(player)) {
+                if(point===preferred)config.spawnDirection=tourFeatures.entry.direction;
                 spawn.copy(point);
                 foundSpawn = true;
                 break;
@@ -950,6 +992,11 @@ function movePlayer(delta) {
         .multiplyScalar(z)
         .addScaledVector(right, x);
 
+    if(destination){
+        const dx=destination.x-player.start.x,dz=destination.z-player.start.z;
+        if(x||z||Math.hypot(dx,dz)<.08||performance.now()>walkDeadline)destination=null;
+        else movement.set(dx,0,dz);
+    }
     movement.normalize();
 
     movement.multiplyScalar(

@@ -300,3 +300,74 @@ dialog>.hint {font-size:13px}
   .section-head {flex-wrap:wrap}
   .drag-help {width:90%;text-align:center;white-space:normal}
 }
+
+/* Private studio */
+.at-home .top-actions,#managePublications {display:none!important}
+#home {display:grid;grid-template-columns:clamp(182px,17vw,254px) 1fr;overflow:auto;background:#fafafa;min-height:0}
+.rail,.left {display:flex;flex-direction:column;padding:30px 15px;gap:7px;background:white;border-right:1px solid var(--line)}
+.rail button,.left .tabs .tab {background:none;border:none;color:#595959;font-weight:450;font-size:14px;justify-content:start;padding:11px 15px;box-shadow:none}
+.rail button.selected,.left .tabs .tab.active {background:#eee;color:#131313;font-weight:620}
+.rail button:hover,.left .tabs .tab:hover {background:#f4f4f4}
+.rail button:last-child {margin-top:auto;border-top:1px solid var(--line);border-radius:0;padding-top:20px}
+.home-work {width:min(100%,1000px);padding:clamp(28px,5vw,78px) clamp(24px,4vw,70px);margin:0 auto}
+.home-work h1 {font-size:clamp(27px,2.4vw,36px)}
+.home-work p {color:#626262;margin:10px 0 24px}
+.two {display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.choice,.sheet {border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2vw,30px);background:white}
+.choice {border-color:#222}
+.choice h2 {font-size:19px}
+.choice span {float:right;background:#191919;color:white;font-size:12px;width:20px;line-height:20px;text-align:center;border-radius:50%}
+.choice b {font-size:12px}
+.later {background:#f3f3f3;color:#666;border-color:var(--line)}
+.sheet {margin:20px 0}
+.sheet .field {margin:0 0 23px;font-weight:610}
+.sheet input {font-weight:420}
+#presets {display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 26px}
+#presets button {flex:auto;padding:10px}
+#presets button[aria-pressed=true] {background:#191919;color:white;border-color:#191919}
+.sheet .section-head,.sheet .section-head p {margin:0}
+#start {min-width:155px;padding:12px}
+.sheet.record {display:flex;align-items:center;gap:8px;margin:10px 0;padding:17px}
+.record div {flex:1}
+.record h3 {margin-bottom:3px}
+.left h3 {font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#686868;margin:18px 14px 6px}
+.left .tabs {display:flex;flex-direction:column;gap:5px;margin:0;padding:0;background:none}
+.side-info,#presetActions {margin:18px 12px;border-top:1px solid var(--line);display:grid;gap:4px}
+.side-info small {margin-top:20px}
+#backHome {align-self:start;padding-left:13px}
+#presetActions {margin:18px 0;padding-top:12px;gap:10px}
+#filesPanel .source-drop {border:none;margin:0;padding-top:0}
+#filesPanel .source-drop h2 {font-size:14px}
+#brandPanel h3,#actionsPanel h3:not(:first-child) {margin:24px 0 12px;border-top:1px solid var(--line);padding-top:18px}
+#coverPreview {width:100%;margin-top:10px;border-radius:8px}
+#saveClient,#setEntry {width:100%;margin-top:13px}
+#delivery {width:min(94vw,670px)}
+#resources {margin-top:16px}
+#resources textarea {width:100%;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px}
+#resources details {margin:13px 0}
+#resources summary {cursor:pointer;font-weight:600;margin-bottom:8px}
+#resources article {padding:22px;border:1px solid var(--line);border-radius:13px}
+#resources article img {max-width:100%;border-radius:9px}
+#resources article h2 {font-size:27px}
+#resources article p {margin:12px 0;color:var(--muted)}
+#resources article a {display:block;text-align:center;background:#191919;color:white;padding:13px;border-radius:8px;text-decoration:none}
+#breadcrumb {max-width:32vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[aria-busy=true] {cursor:progress}
+@media(min-width:1000px){main{grid-template-columns:clamp(185px,16vw,240px) minmax(0,1fr) clamp(312px,26vw,412px)}}
+@media(max-width:999px){
+ #home {display:block;min-height:calc(100dvh - 66px)}
+ .rail,.left,.left .tabs {flex-direction:row;flex-wrap:wrap;padding:6px;align-items:center}
+ .left .tabs {flex:1;min-width:260px}
+ .left h3,.side-info {display:none}
+ .rail button:last-child {margin:0;padding:10px;border:0}
+ .rail button,.left .tabs .tab {padding:9px;font-size:13px}
+}
+@media(max-width:620px){
+ .two {grid-template-columns:1fr;gap:10px}
+ .home-work {padding:24px 16px}
+ .choice p {margin-bottom:6px}
+ .sheet .section-head,.record {flex-wrap:wrap}
+ .record div {min-width:100%}
+ #start {width:100%}
+ #breadcrumb {max-width:49vw}
+}

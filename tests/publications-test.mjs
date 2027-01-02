@@ -15,7 +15,7 @@ const r2={
  async remove(key){store.delete(key)},
  async listLinks(){return [...store.keys()].filter(k=>k.startsWith('links/'))}
 };
-const env={PROJECTS:{async get(key){const v=store.get(key);return v?{json:()=>JSON.parse(v.bytes),size:v.bytes.length,body:new Response(v.bytes).body}:null},async head(key){const v=store.get(key);return v?{size:v.bytes.length}:null}},ASSETS:{async fetch(req){return new Response('<html><base href="/viewer/"></html>',{headers:{'Content-Type':'text/html'}})}}};
+const env={PROJECTS:{async get(key){const v=store.get(key);return v?{json:()=>JSON.parse(v.bytes),size:v.bytes.length,body:new Response(v.bytes).body}:null},async head(key){const v=store.get(key);return v?{size:v.bytes.length}:null}},ASSETS:{async fetch(req){return new Response('<html><title>Recorrido interactivo</title><base href="/viewer/"></html>',{headers:{'Content-Type':'text/html'}})}}};
 const req=p=>worker.fetch(new Request('https://inmersia.dev'+p),env);
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pub-test-'));
 const A='a'.repeat(40),B='b'.repeat(40),C='c'.repeat(40);
@@ -37,7 +37,19 @@ try{
  responseTag='quoted';raceOnce=true;
  await assert.rejects(publishCommercial(r2,'9'.repeat(40),await staging('Conflicto'),dir,{mode:'update',slug:'parque'}),/no se ha sobrescrito/);
  assert.equal((await (await req('/api/public/parque/config')).json()).title,'Primero');assert.ok(!store.has(manifestKey('9'.repeat(40))));
- const other=await publishCommercial(r2,C,await staging('Otro'),dir,{mode:'new',visibility:'unlisted',slug:'ignored'});assert.match(other.slug,/^p-[0-9a-f]{24}$/);
+ const card=await staging('Otro');
+ card.config.studio={clickWalk:true};
+ card.config.cover='data:image/jpeg;base64,/9j/2Q==';
+ card.config.description='"><script>alert(1)</script>';
+ const other=await publishCommercial(r2,C,card,dir,{mode:'new',visibility:'unlisted',slug:'ignored'});assert.match(other.slug,/^p-[0-9a-f]{24}$/);
+ const html=await (await req('/'+other.slug)).text();
+ assert.match(html,/og:image/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>/);
+ const info=await (await req('/api/public/'+other.slug+'/config')).json();
+ assert.equal(info.cover,undefined);assert.equal(info.studio.clickWalk,true);
+ const image='/api/public/'+other.slug+'/'+C+'/cover';
+ assert.equal((await req(image)).headers.get('Content-Type'),'image/jpeg');
+ assert.equal((await req(image.replace(C,A))).status,404);
+ assert.equal((await req('/api/studio/projects')).status,404);
  const deleted=await changeLink(r2,'parque','delete');assert.equal(deleted.failed,0);assert.equal((await req('/parque')).status,404);assert.ok(!store.has(manifestKey(A)));assert.ok(!store.has(manifestKey(B)));assert.ok(store.has(manifestKey(C)));assert.ok(store.has(linkKey('parque')));assert.equal((await listLinks(r2)).length,1);
  console.log('PASS: public worker, unique stable URL, streaming files, no editor, update, disable/reactivate, restore, unlink/delete, independent unlisted delivery');
 }finally{await fs.rm(dir,{recursive:true,force:true})}

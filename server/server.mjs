@@ -1,3 +1,4 @@
+import {studioOptions} from '../source/viewer/studio.mjs';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import {createReadStream,createWriteStream} from 'node:fs';
@@ -35,7 +36,10 @@ async function body(req,limit=250000){let size=0;const chunks=[];for await(const
 async function upload(req,target,limit=max){let size=0;const meter=new Transform({transform(chunk,_,cb){size+=chunk.length;if(size>limit)return cb(Error('Archivo demasiado grande'));cb(null,chunk)}});try{await pipeline(req,meter,createWriteStream(target,{flags:'wx'}));}catch(e){await fs.rm(target,{force:true});throw e}if(!size){await fs.rm(target,{force:true});throw Error('Archivo vacío')}}
 async function file(res,p){try{const st=await fs.stat(p);if(!st.isFile())throw Error();res.writeHead(200,{'Content-Type':types[path.extname(p)]||'application/octet-stream','Content-Length':st.size,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});createReadStream(p).pipe(res)}catch{fail(res,'No encontrado',404)}}
 const bounded=(n,d,a,b)=>Number.isFinite(+n)?Math.max(a,Math.min(b,+n)):d;
-function configFor(input,assets,share){const v=structuredClone(model),p=input||{};v.title=String(p.title||'Recorrido 3D').slice(0,100);v.heading=v.title;v.enterLabel='Entrar al recorrido';v.description='Explora el espacio en primera persona.';v.navigationParameters=[];v.player.eyeHeight=bounded(p.height,1.6,.6,1.9);v.player.jumpHeight=p.jumpEnabled===false?0:bounded(p.jump,.65,0,.75);v.player.crouchEnabled=p.crouchEnabled!==false;v.collisionSettings.precision=bounded(p.precision,100,0,100);v.logoPlacement={x:bounded(p.placement?.x,50,4,96),y:bounded(p.placement?.y,10,4,96),size:bounded(p.placement?.size,15,5,40)};v.logoEnabled=p.logoEnabled!==false;v.logo='/api/public/'+share+'/logo';v.visual='/api/public/'+share+'/visual';v.collision='/api/public/'+share+'/collision';v.environment='/api/public/'+share+'/environment';v.ground.texture=null;if(assets.visual){configureGenericScene(v);v.logo=p.logo?'/api/public/'+share+'/logo':null;v.logoEnabled=!!p.logo&&p.logoEnabled!==false}Object.assign(v,normalizeDelivery(p));v.experience=normalizeExperience(p.experience);if(p.look)configureLook(v,p.look);v.surfaceTextures=Object.fromEntries(['floor','walls'].filter(k=>assets[k+'Texture']).map(k=>[k,'/api/public/'+share+'/'+k+'Texture']));return v}
+function configFor(input,assets,share){const v=structuredClone(model),p=input||{};v.title=String(p.title||'Recorrido 3D').slice(0,100);v.heading=v.title;v.enterLabel='Entrar al recorrido';v.description='Explora el espacio en primera persona.';v.navigationParameters=[];v.player.eyeHeight=bounded(p.height,1.6,.6,1.9);v.player.jumpHeight=p.jumpEnabled===false?0:bounded(p.jump,.65,0,.75);v.player.crouchEnabled=p.crouchEnabled!==false;v.collisionSettings.precision=bounded(p.precision,100,0,100);v.logoPlacement={x:bounded(p.placement?.x,50,4,96),y:bounded(p.placement?.y,10,4,96),size:bounded(p.placement?.size,15,5,40)};v.logoEnabled=p.logoEnabled!==false;v.logo='/api/public/'+share+'/logo';v.visual='/api/public/'+share+'/visual';v.collision='/api/public/'+share+'/collision';v.environment='/api/public/'+share+'/environment';v.ground.texture=null;if(assets.visual){configureGenericScene(v);v.logo=p.logo?'/api/public/'+share+'/logo':null;v.logoEnabled=!!p.logo&&p.logoEnabled!==false}Object.assign(v,normalizeDelivery(p));
+if(p.studio)v.studio=studioOptions(p.studio);
+if(typeof p.cover==='string'&&p.cover.length<300000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.cover))v.cover=p.cover;
+v.experience=normalizeExperience(p.experience);if(p.look)configureLook(v,p.look);v.surfaceTextures=Object.fromEntries(['floor','walls'].filter(k=>assets[k+'Texture']).map(k=>[k,'/api/public/'+share+'/'+k+'Texture']));return v}
 async function readManifest(share){
  try{return JSON.parse(await fs.readFile(path.join(data,'published',share+'.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
  return r2?readR2Manifest(r2,share):null;
@@ -77,8 +81,57 @@ const server=http.createServer(async(req,res)=>{try{
  if(method==='GET'&&(/^\/viewer\/(?:index\.html|index\.css|assets\/index-[A-Za-z0-9_-]+\.js)?$/.test(p))){return file(res,path.join(dist,p==='\/viewer/'?'viewer/index.html':p.slice(1)))}
  if(!auth(req)){if(p.startsWith('/api/'))return fail(res,'Inicia sesión',401);res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(loginPage())}
  if(method==='POST'&&req.headers.origin){const expected=(process.env.PUBLIC_ORIGIN||'http://'+req.headers.host).replace(/\/$/,'');if(req.headers.origin!==expected)return fail(res,'Origen no autorizado',403)}
+ // Private local files. Names supplied by the editor never become filesystem paths.
+ if(p.startsWith('/api/studio/')){
+  const match=p.match(/^\/api\/studio\/(projects|clients|templates|assets)(?:\/([a-f0-9]{40}))?$/);
+  if(!match)return fail(res,'Ruta no válida',404);
+  const [,kind,key]=match,dir=path.join(data,'studio',kind);
+  await fs.mkdir(dir,{recursive:true});
+  if(kind==='assets'){
+   if(method==='POST'&&!key){
+    const ref=id();await upload(req,path.join(dir,ref));return json(res,{ref});
+   }
+   if(method==='GET'&&key)return file(res,path.join(dir,key));
+  } else {
+   const read=async ref=>JSON.parse(await fs.readFile(path.join(dir,ref+'.json'),'utf8'));
+   if(method==='GET'&&!key){
+    const items=[];
+    for(const name of await fs.readdir(dir)){
+     if(!/^[a-f0-9]{40}\.json$/.test(name))continue;
+     const row=await read(name.slice(0,-5));
+     const {id,title,client,updated,template}=row;
+     items.push(kind==='projects'?{id,title,client,updated,template}:row);
+    }
+    return json(res,items.sort((a,b)=>b.updated-a.updated));
+   }
+   if(method==='GET'&&key)return json(res,await read(key));
+   if(method==='POST'){
+    const row=JSON.parse(await body(req,2500000));
+    if(!row||typeof row.title!=='string'||!row.title.trim())return fail(res,'Falta el nombre');
+    if(key){
+     const old=await read(key);
+     if(row.updated!==old.updated)return fail(res,'Hay una versión más reciente. Abre el proyecto de nuevo.',409);
+    }
+    row.id=key||id();row.updated=Date.now();
+    const tmp=path.join(dir,id()+'.tmp');
+    await fs.writeFile(tmp,JSON.stringify(row),{flag:'wx'});
+    await fs.rename(tmp,path.join(dir,row.id+'.json'));
+    return json(res,{id:row.id,updated:row.updated});
+   }
+  }
+  return fail(res,'Operación no disponible',405);
+ }
  if(method==='GET'&&p==='/api/status')return json(res,{server:true,storage:cloudRequested?'r2':'local',r2Configured:!!r2});
  if(method==='GET'&&p==='/api/r2/status'){if(!r2)return json(res,{connected:false,message:r2Error||'Cloudflare sin configurar'});try{await r2.check();return json(res,{connected:true,message:'Cloudflare R2 conectado'})}catch(e){return json(res,{connected:false,message:e.message})}}
+ const kit=p.match(/^\/api\/publications\/([a-z0-9-]+)\/kit$/);
+ if(method==='GET'&&kit&&r2){
+  const current=await getLink(r2,kit[1]);
+  if(current?.link.status!=='active')return fail(res,'Publicación inactiva',404);
+  const meta=await readR2Manifest(r2,current.link.current);
+  if(!meta)return fail(res,'Versión no disponible',404);
+  const {title,language,studio,cover,player}=meta.config;
+  return json(res,{title,language,studio,cover,jumpEnabled:player?.jumpHeight>0,crouchEnabled:player?.crouchEnabled});
+ }
  if(p==='/api/publications'&&method==='GET'){if(!r2)return fail(res,'Cloudflare no configurado',503);return json(res,{items:await listLinks(r2)})}
  if(p==='/api/publications/check'&&method==='GET'){if(!r2)return fail(res,'Cloudflare no configurado',503);const slug=u.searchParams.get('slug');if(!validSlug(slug))return fail(res,'Nombre de enlace inválido');return json(res,{available:!(await getLink(r2,slug))})}
  const manage=p.match(/^\/api\/publications\/([a-z0-9-]+)$/);
@@ -94,7 +147,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!validImage){await fs.rm(dest,{force:true});return fail(res,'Imagen inválida')}
   return json(res,{key})
  }
- if(method==='POST'&&p==='/api/publish'){if(cloudRequested&&!r2)return fail(res,r2Error||'Cloudflare no configurado',503);const input=JSON.parse(await body(req));const supplied=input.assets||{},assets=Object.fromEntries(['visual','collision','floorTexture','wallsTexture'].filter(k=>supplied[k]).map(k=>[k,supplied[k]]));if(!assets.visual||!assets.collision)return fail(res,'Selecciona ambos GLB');for(const k of ['visual','collision'])if(assets[k]){if(!/^[a-f0-9]{40}\.glb$/.test(assets[k]))return fail(res,'Archivo inválido');await fs.access(path.join(uploadDir,assets[k]))}for(const k of ['floorTexture','wallsTexture'])if(assets[k]){if(typeof assets[k]!=='string'||!(/^[a-f0-9]{40}\.(?:jpg|png|webp)$/).test(assets[k]))return fail(res,'Textura inválida');await fs.access(path.join(uploadDir,assets[k]))}const share=id();let logo=input.config?.logo;if(logo&&!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo))return fail(res,'Logo inválido');const meta={config:configFor(input.config,assets,share),assets,profile:input.config?.profile,logo};if(r2&&input.publication){const publication=await publishCommercial(r2,share,meta,uploadDir,input.publication);return json(res,{url:publication.url,storage:'r2',publication})}if(r2)await publishToR2(r2,share,meta,uploadDir);else await fs.writeFile(path.join(data,'published',share+'.json'),JSON.stringify(meta),{flag:'wx'});return json(res,{url:'/r/'+share,storage:r2?'r2':'local'})}
+ if(method==='POST'&&p==='/api/publish'){if(cloudRequested&&!r2)return fail(res,r2Error||'Cloudflare no configurado',503);const input=JSON.parse(await body(req,800000));const supplied=input.assets||{},assets=Object.fromEntries(['visual','collision','floorTexture','wallsTexture'].filter(k=>supplied[k]).map(k=>[k,supplied[k]]));if(!assets.visual||!assets.collision)return fail(res,'Selecciona ambos GLB');for(const k of ['visual','collision'])if(assets[k]){if(!/^[a-f0-9]{40}\.glb$/.test(assets[k]))return fail(res,'Archivo inválido');await fs.access(path.join(uploadDir,assets[k]))}for(const k of ['floorTexture','wallsTexture'])if(assets[k]){if(typeof assets[k]!=='string'||!(/^[a-f0-9]{40}\.(?:jpg|png|webp)$/).test(assets[k]))return fail(res,'Textura inválida');await fs.access(path.join(uploadDir,assets[k]))}const share=id();let logo=input.config?.logo;if(logo&&!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo))return fail(res,'Logo inválido');const meta={config:configFor(input.config,assets,share),assets,profile:input.config?.profile,logo};if(r2&&input.publication){const publication=await publishCommercial(r2,share,meta,uploadDir,input.publication);return json(res,{url:publication.url,storage:'r2',publication})}if(r2)await publishToR2(r2,share,meta,uploadDir);else await fs.writeFile(path.join(data,'published',share+'.json'),JSON.stringify(meta),{flag:'wx'});return json(res,{url:'/r/'+share,storage:r2?'r2':'local'})}
  if(method==='POST'&&p==='/api/analyze-blend'){
   if(inspecting||converting)return fail(res,'Hay un trabajo de Blender en curso',409);
   const name=String(u.searchParams.get('name')||'');if(!name.toLowerCase().endsWith('.blend'))return fail(res,'Solo .blend');
